@@ -19,9 +19,11 @@
 
 ## 目录结构摘要
 
-以 `git ls-files --cached --others --exclude-standard -z` 和 `rg --files --hidden` 交叉检查，按同一排除范围双向差集均为 0。下表和树排除本报告，避免自引用改变报告自身大小。共 **243 个文件、33 个子目录、2,569,987 字节**，其中 230 个文本文件占 1,245,295 字节，13 张验收截图只统计路径与大小。目录统计仅含有入选文件的目录。
+以 `git ls-files --cached --others --exclude-standard -z` 和 `rg --files --hidden` 交叉检查，按同一排除范围双向差集均为 0。下表和树排除本报告，避免自引用改变报告自身大小。共 **244 个文件、33 个子目录、2,570,262 字节**，其中 231 个文本文件占 1,245,570 字节，13 张验收截图只统计路径与大小。目录统计仅含有入选文件的目录。
 
 未遍历 Git 对象、虚拟环境、`node_modules`、`dist`、`.run` 运行产物、数据库、日志和大缓存。私有 `.env` 排除在清单外，密钥检查仅在本机匹配指定配置值，未复制到报告。验收数字单独从本次测试输出提取。[.gitignore:6](../.gitignore#L6) · [backend/scripts/scan_secrets.py:21](../backend/scripts/scan_secrets.py#L21) · [backend/scripts/scan_secrets.py:27](../backend/scripts/scan_secrets.py#L27)
+
+在 [首次发布检查](https://github.com/GitHubZGJ/canteen-agent/actions/runs/51006278951) 中，Gitleaks 8.24.3 把 Alembic 的公开迁移编号识别为凭据。迁移定义与下一版的前置版本均可核对这个值。仅登记该提交、文件、规则和行号的误报指纹。复扫公开主分支的完整历史后无其他命中，在隔离仓库将同一行提交为新版本仍可触发告警。[backend/app/core/migrations.py:12](../backend/app/core/migrations.py#L12) · [backend/alembic/versions/b9c4a7615d02_analytics_revision.py:5](../backend/alembic/versions/b9c4a7615d02_analytics_revision.py#L5) · [backend/alembic/versions/cc78b80e114e_snapshot_forecast_actuals.py:7](../backend/alembic/versions/cc78b80e114e_snapshot_forecast_actuals.py#L7) · [.gitleaksignore:3](../.gitleaksignore#L3)
 
 | 区域 | 文件 | 字节 |
 | --- | ---: | ---: |
@@ -29,7 +31,7 @@
 | frontend | 61 | 349,354 |
 | docs | 30 | 1,632,120 |
 | desktop | 10 | 76,505 |
-| 根目录直属文件 | 7 | 17,512 |
+| 根目录直属文件 | 8 | 17,787 |
 | .github | 1 | 1,871 |
 
 - `backend/app` 放置 HTTP 路由、账号和数据库基础设施、模型、输入约束、分析计算、领域服务、工具和智能体。`backend/alembic/versions` 内有 10 个迁移版本。[backend/app/api/__init__.py:13](../backend/app/api/__init__.py#L13) · [backend/app/core/migrations.py:17](../backend/app/core/migrations.py#L17) · [docs/benchmarks/desktop-1.0.1.json:169](benchmarks/desktop-1.0.1.json#L169)
@@ -59,6 +61,7 @@
 | Alembic 模板 | 1 | 592 |
 | CSS 与内嵌字体 | 1 | 27,241 |
 | Git 还原差异 | 1 | 56,743 |
+| Gitleaks 误报指纹 | 1 | 275 |
 | HTML | 1 | 308 |
 | INI | 1 | 167 |
 | NSIS 安装脚本 | 1 | 3,685 |
@@ -345,6 +348,7 @@ canteen-agent/
 ├── .env.example  552 B
 ├── .gitattributes  260 B
 ├── .gitignore  381 B
+├── .gitleaksignore  275 B
 ├── CONTRIBUTING.md  2,775 B
 ├── docker-compose.yml  1,054 B
 ├── LICENSE  1,082 B
