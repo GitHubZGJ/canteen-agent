@@ -1,4 +1,6 @@
 """业务异常与全局异常处理：错误码分段见 docs/architecture.md。"""
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -20,6 +22,7 @@ ERR_PARAM = 1001          # 参数校验失败
 ERR_UNAUTHORIZED = 2001   # 未登录或 token 无效
 ERR_FORBIDDEN = 2002      # 角色权限不足
 ERR_BAD_CREDENTIALS = 3001  # 用户名或密码错误
+ERR_LOGIN_THROTTLED = 3002  # 同一账号短时间内有过多失败或并发请求
 ERR_SERVER = 5000         # 系统内部错误
 
 
@@ -47,5 +50,6 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(status_code=exc.status_code, content=_body(code, str(exc.detail)))
 
     @app.exception_handler(Exception)
-    async def unhandled_handler(_: Request, exc: Exception):
+    async def unhandled_handler(request: Request, exc: Exception):
+        logging.getLogger(__name__).exception("Unhandled error on %s %s", request.method, request.url.path)
         return JSONResponse(status_code=500, content=_body(ERR_SERVER, "系统内部错误"))

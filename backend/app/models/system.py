@@ -1,10 +1,29 @@
 """系统：报告与操作日志。"""
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
+
+
+class DatasetEpoch(Base):
+    """全量重建才换代。追加数据和清除来源标记都不能把旧工单变回当前工单。"""
+    __tablename__ = "dataset_epoch"
+    __table_args__ = (CheckConstraint("id = 1", name="singleton"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    generation: Mapped[int]
+
+
+class DatasetOrigin(Base):
+    """当前经营库最近一次成功生成或导入的批次信息。没有记录表示来源未知。"""
+    __tablename__ = "dataset_origin"
+    __table_args__ = (CheckConstraint("id = 1", name="singleton"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(16))
+    details: Mapped[dict] = mapped_column(JSON)
 
 
 class Report(Base):

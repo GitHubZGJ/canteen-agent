@@ -3,6 +3,8 @@
 序列以日期（pd.Timestamp）为索引、日销量为值，缺失日补 0。
 季节周期取 7（周季节）；Holt-Winters 用加法趋势 + 加法季节、启发式初始化。
 """
+from functools import lru_cache
+
 import numpy as np
 import pandas as pd
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
@@ -12,19 +14,29 @@ MIN_TRAIN_DAYS = 28   # 训练期有效（销量>0）天数下限
 MIN_TRAIN_QTY = 50    # 训练期总销量下限
 
 
-def seasonal_naive(series: pd.Series, test_dates: list) -> np.ndarray:
-    """基线：预测值 = 上周同日实际值。"""
-    preds = []
-    for d in test_dates:
-        prior = d - pd.Timedelta(days=SEASONAL_PERIODS)
-        preds.append(float(series.get(prior, 0.0)))
-    return np.array(preds, dtype=float)
+def seasonal_naive(train: pd.Series, horizon: int) -> np.ndarray:
+    """固定起点预测：将训练期最后一个完整自然周重复至预测期末。"""
+    last_week = train.iloc[-SEASONAL_PERIODS:].to_numpy(dtype=float)
+    return np.resize(last_week, horizon)
 
 
 def holt_winters(train: pd.Series, horizon: int) -> np.ndarray:
     """Holt-Winters 三次指数平滑预测，负值截断到 0；拟合失败由调用方兜底。"""
+    values = train.to_numpy(dtype=float)
+    if values.size <= 4096 and horizon <= 28:
+        return _fit_cached(values.tobytes(), horizon).copy()
+    return _fit(values, horizon)
+
+
+@lru_cache(maxsize=512)
+def _fit_cached(history: bytes, horizon: int) -> np.ndarray:
+    # 输入含完整训练序列；跨菜品复用相同销量，任何训练点变化均重新拟合。
+    return _fit(np.frombuffer(history, dtype=float), horizon)
+
+
+def _fit(values, horizon):
     model = ExponentialSmoothing(
-        train.to_numpy(dtype=float),
+        values,
         trend="add",
         seasonal="add",
         seasonal_periods=SEASONAL_PERIODS,

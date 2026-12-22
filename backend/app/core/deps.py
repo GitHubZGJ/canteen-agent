@@ -25,6 +25,8 @@ def get_current_user(
     user = db.get(User, int(payload["sub"]))
     if user is None:
         raise BizException(ERR_UNAUTHORIZED, "用户不存在", http_status=401)
+    if user.session_version != payload.get("sv", 0):
+        raise BizException(ERR_UNAUTHORIZED, "token 无效或已过期", http_status=401)
     return user
 
 
@@ -37,3 +39,6 @@ def require_role(*roles: str):
         return user
 
     return checker
+
+
+require_manager = require_role("admin", "manager")

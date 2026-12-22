@@ -1,117 +1,141 @@
-# 校园食堂智能体 canteen-agent
+# 膳见 · 校园食堂经营分析与决策助手
 
-[![CI](https://github.com/GitHubZGJ/canteen-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/GitHubZGJ/canteen-agent/actions/workflows/ci.yml)
+[![CI](https://github.com/GitHubZGJ/canteen-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/GitHubZGJ/canteen-agent/actions/workflows/ci.yml) · [下载 Windows 版 v1.0.1](https://github.com/GitHubZGJ/canteen-agent/releases/tag/v1.0.1)
 
-面向校园食堂经营的就餐数据分析与菜品优化智能体。覆盖「数据 → 分析 → 建议 → 采纳 → 追踪 → 复盘」决策闭环：智能体调用领域分析工具产出建议工单，经人工审批、执行登记、效果归因后归档。
+食堂经理可以从一条滞销预警出发，查看菜品销量与毛利，回测备餐量，再把菜单调整建议交给人审批。执行后，系统保留前后两个窗口的经营指标、流转记录和可导出的周报。没有大模型密钥也能走完整条演示流程。
 
-当前进度：v0.1.0 开源就绪（M1～M6 全部完成）。
+[Windows 桌面版](docs/desktop.md) · [交接与排查报告](docs/handover.md) · [三分钟面试演示](docs/interview.md) · [架构与指标口径](docs/architecture.md) · [部署与备份](docs/deployment.md) · [桌面交付与回归](docs/benchmarks/desktop-1.0.1.json) · [Web 优化基线](docs/benchmarks/verification.json)
 
-## 快速开始
+## Windows 桌面版 1.0.1
 
-环境要求：Python 3.12+，Windows / Linux / macOS（以下步骤在 Windows 实测）。
+[下载安装程序](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.1/CanteenDesk-1.0.1-windows-x64-setup.exe) · [下载免安装 ZIP](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.1/CanteenDesk-1.0.1-windows-x64.zip) · [SHA-256 校验文件](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.1/SHA256SUMS.txt)
 
-```bash
-cd canteen-agent/backend
-python -m venv .venv
-.venv/Scripts/python.exe -m pip install -r requirements-dev.txt
-```
+双击安装程序，或完整解压 ZIP 后打开 `CanteenDesk\膳见.exe`。首次启动默认进入“示例食堂”，无需登录、Docker 或模型密钥。点击“看经营指标”，按 Enter 即可演示。
 
-把项目根目录的 `.env.example` 复制为 `.env`，填写 `JWT_SECRET`（任意随机串）；大模型三项可留空，系统自动降级为规则模式。
+**从旧版升级前，先在“设置 → 常规”分别备份工作区。** 1.0.1 保留旧工单，但缺少数据集标识的工单仅可查看。已导入的错误年份可在“数据管理 → 更正订单时间”中处理。重传评价时请沿用原始 `review_id`。[升级与数据核对](docs/desktop.md#从-100-升级)
 
-```bash
-.venv/Scripts/python.exe scripts/dev.py start         # 启动后端（自动迁移 + 播种演示账号）
-.venv/Scripts/python.exe scripts/generate_data.py     # 生成 180 天模拟经营数据
-```
+用 **Ctrl+K** 搜索功能和最近对话，**Ctrl+N** 新建会话，**Ctrl+B** 收起侧栏，**Ctrl+,** 打开设置。左上角切换到独立的“我的食堂”，从“数据管理”导入自己的菜品和订单。首次导入菜品时填写“归属食堂”，按有效行建立缺少的档口。
 
-启动后访问接口文档：http://127.0.0.1:8000/docs 。
+![膳见桌面版的对话入口和经营工具侧栏](docs/screenshots/desktop_home.png)
 
-前端（另开终端）：
+[使用、备份和本机构建](docs/desktop.md) · [原生窗口](desktop/host/DeskWindow.cs) · [桌面服务](desktop/server.py) · [成品验收](desktop/verify.py)
 
-```bash
-cd canteen-agent/frontend
-npm install
-npm run dev
-```
+桌面版面向单个 Windows 账户，需要 .NET Framework 4.8 和系统 WebView2 运行时。主程序及安装包均未签名。请从 [GitHub Releases](https://github.com/GitHubZGJ/canteen-agent/releases/tag/v1.0.1) 下载程序，仓库的 Source code 压缩包仅含源码。多人协作可沿用下方的 Web 部署和角色权限。
 
-访问 http://localhost:5173 ，用演示账号登录即可看到经营大屏与菜品分析。
+在 1.0.0 上用同一安装目录的 6 个独立副本做 3 轮对照，预编译随包 Python 依赖后，从启动到可输入的中位耗时从 8.94 秒降到 5.25 秒，缩短 41.3%。测量包含首次复制示例库与自动检测开销。[启动原始样本及整机验收](docs/benchmarks/desktop.json)
 
-或用 Docker 一键启动（前端 8080、后端 8000）：
+## 能做什么
 
-```bash
-cp .env.example .env     # 至少修改 JWT_SECRET
-docker compose up -d --build
-docker compose exec backend python scripts/generate_data.py
-```
-
-更多部署方式见 [部署手册](docs/deployment.md)。
-
-常用命令（均在 `backend` 目录下执行）：
-
-| 命令 | 作用 |
+| 业务问题 | 可以现场验证的行为 |
 | --- | --- |
-| `.venv/Scripts/python.exe scripts/dev.py stop` | 停止后端 |
-| `.venv/Scripts/python.exe -m pytest tests -q` | 运行测试 |
-| `.venv/Scripts/python.exe scripts/verify_m1.py` | M1 验收检查 |
-| `.venv/Scripts/python.exe scripts/generate_data.py --reset` | 清空并重建模拟数据 |
-| `.venv/Scripts/python.exe -m ruff check app scripts tests` | 静态检查 |
-| `.venv/Scripts/python.exe scripts/verify_m2.py` | M2 验收（API 与 raw SQL 对照） |
-| `.venv/Scripts/python.exe scripts/verify_m3.py` | M3 验收（回测达标、优化可复现） |
-| `.venv/Scripts/python.exe scripts/verify_m4.py` | M4 验收（智能体、闭环、周报、权限） |
-| `.venv/Scripts/python.exe scripts/smoke_llm_agent.py` | 真实大模型冒烟（有 Key 时） |
+| 哪些菜值得推广或调整？ | 按销量与毛利率划分四象限，结合 ABC 营收分层、连续滞销、浪费与评价分析。可追溯到单品趋势 |
+| 明天应备多少份？ | 先用最近 7–28 天做历史回测，比较 Holt-Winters 与季节朴素基线，按安全系数给出备餐参考。训练与检验分开 |
+| 谁决定调整菜单？ | 智能助手可调用 8 个工具。输入“帮我创建建议”会保存优化依据与待审批草稿，审批、执行与复盘由经理完成 |
+| 如何复查结果？ | SSE 展示工具调用，历史记录保留状态和耗时。工单展示事件、前后指标与日期，周报注明数据来源并支持 Markdown 导出 |
 
-前端常用命令（在 `frontend` 目录下）：`npm run build` 类型检查与构建；`npm run ui:check` 用本机 Edge 无头跑 UI 验证并截图。
+**技术栈**　FastAPI、SQLAlchemy、Alembic、SQLite、pandas、statsmodels、Vue 3、TypeScript、Pinia、Element Plus、ECharts、Docker Compose、C# WinForms、WebView2、NSIS。版本见 [Python 约束](backend/constraints.txt)与 [npm 锁文件](frontend/package-lock.json)。
 
-Linux/macOS 把 `.venv/Scripts/python.exe` 换成 `.venv/bin/python` 即可。
+## Docker Desktop 快速演示
 
-## 演示账号
+在仓库根目录打开新的 PowerShell 窗口。确认 Docker Desktop 运行且 8000、8080 端口空闲。首次构建需要访问镜像和依赖仓库。示例只向本机发布端口，使用独立项目 `canteen-demo`。若已存在同名项目，请先更换项目名。
 
-首次启动自动播种，生产部署后请立即改密。
+```powershell
+$key = New-Object byte[] 48
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($key)
+$rng.Dispose()
+$env:JWT_SECRET = [Convert]::ToBase64String($key)
+$env:SEED_DEMO_USERS = 'true'
+$env:CANTEEN_BIND_HOST = '127.0.0.1'
+$env:BUSINESS_TIMEZONE = 'Asia/Shanghai'
+$env:LLM_API_KEY = $env:LLM_BASE_URL = $env:LLM_MODEL = ''
+$dc = @('compose','-p','canteen-demo','--env-file','.env.example','-f','docker-compose.yml')
+docker @dc config --quiet
+docker @dc up -d --build --wait
+docker @dc ps
+Invoke-RestMethod http://127.0.0.1:8000/api/health
+```
 
-| 账号 | 密码 | 角色 |
+**仅首次在空演示卷执行一次**，生成 180 天模拟数据。已有经营数据时脚本会拒绝重复生成。
+
+```powershell
+docker @dc exec -T backend python scripts/generate_data.py --days 180 --seed 42 --end-date 2026-11-06
+```
+
+打开[经营大屏](http://127.0.0.1:8080/dashboard)，使用 `admin` / `Admin@123` 登录。依次打开预测备餐、智能助手、建议工单和报告中心。接口契约见 [FastAPI 文档](http://127.0.0.1:8000/docs)。在同一窗口执行 `docker @dc down` 可停止演示并保留卷。换窗口重新生成密钥会使旧登录失效。
+
+| 用途 | 演示账号 | 公开演示密码 |
 | --- | --- | --- |
-| admin | Admin@123 | 管理员 |
-| manager | Manager@123 | 食堂经理 |
-| viewer | Viewer@123 | 只读 |
+| 管理员 | admin | Admin@123 |
+| 食堂经理 | manager | Manager@123 |
+| 只读浏览 | viewer | Viewer@123 |
 
-## 项目结构
+演示账号只在显式开启播种且用户表为空时创建。正式环境保持 `SEED_DEMO_USERS=false`，用 [set_password.py](backend/scripts/set_password.py) 初始化管理员并轮换已有演示密码。真实模型、数据库迁移和恢复流程见[部署手册](docs/deployment.md)。
 
-```text
-backend/    FastAPI + SQLAlchemy 2 + Alembic（路由自动发现、统一响应、JWT）
-frontend/   Vue 3 + Vite + TypeScript + Element Plus + ECharts（8 个页面）
-data/       本地 SQLite（数据库文件不进仓库）；CSV 模板在 backend/app/data_templates
-docs/       中文文档：项目规划、架构设计、部署手册、界面截图
+## Web 版优化实测
+
+使用种子 42 生成截至 2026-11-06 的 180 天模拟记录，共 2 个食堂、8 个档口、120 道菜、259,949 笔订单和 416,035 条明细。全菜单留出最后 14 天，360 条序列共 5,040 个点，350 条采用 Holt-Winters，10 条回退。在相同 350 条序列上，MAE 由 3.622 份降到 3.024 份，减少 **16.5%**，MAPE 从 57.62% 降到 48.47%。单次模拟留出无法证明真实经营收益。
+
+下表采用本机 5 轮新旧版本交替测试，单位为毫秒。每格依次给出改造前中位数、改造后中位数和两者之比。每个场景、版本、轮次使用独立进程和临时库。每次浏览器操作使用新上下文。
+
+| 操作 | 首次（各 5 次） | 重复（各 25 次） | 更新后首次（各 5 次） |
+| --- | ---: | ---: | ---: |
+| 单菜品 14 天回测含入库 | 815.66 → 224.73（3.63×） | 835.06 → 4.94（169.04×） | 793.57 → 81.94（9.68×） |
+| 已登录后打开看板 | 2848.48 → 790.53（3.60×） | 2468.88 → 354.74（6.96×） | 2611.60 → 364.00（7.17×） |
+| 登录至周报显示的完整流程 | 5473.24 → 1777.89（3.08×） | 4931.34 → 966.21（5.10×） | 4941.94 → 1201.94（4.11×） |
+
+重复单菜品回测的中位耗时缩短到原来的约 1/169，另外八组均未达到 100 倍。即使命中缓存，每次也会新增独立运行和 42 个结果点。看板计时到金额和四个图表画布出现且加载遮罩消失。完整流程从登录请求开始，经过看板、API 回测与详情、规则助手 SSE，到周报标题在页面呈现。未计启动、数据生成与外部模型。
+
+30 个独立进程共采集 210 个操作耗时。计时结束后按主键核对七张经营表，排除数据库自动生成的菜品创建时间。三个场景的末次指定业务输出也分别一致。旧版本由原始提交 `a4f0e51` 与基线差异还原。公开复测可使用文件树完全相同的 [`4b813f1`](https://github.com/GitHubZGJ/canteen-agent/commit/4b813f13aa777534eca78cbfb0b9734b3a949ef1)。
+
+两项单独核对的成本与收益如下。
+
+- 180 天模拟库首次生成各测 15 次，中位耗时从 17.03 秒变为 17.27 秒。交付版重建 365 天、606,335 单的独立单次观测为 46.972 秒。
+- Docker 构建时预压缩 JS 和 CSS，Nginx 保留原文件供不接受 gzip 的浏览器使用。1.0.1 容器回归中 56 个文件的响应体合计减少 69.48%，解压后逐字节相同。上述浏览器计时使用本机临时服务，未计入这项传输优化。
+
+[五轮原始样本与校验值](docs/benchmarks/workflows-paired.json) · [阶段耗时](docs/benchmarks/workflows-profile.json) · [生成和重建专项](docs/benchmarks/generation.json) · [基线还原与复测方法](docs/handover.md#构建与运行步骤) · [测量脚本](backend/scripts/benchmark_workflows.py)
+
+## 本地开发与测试
+
+1.0.1 在本机通过 208 项后端、8 项桌面服务、11 项 Node、54 项业务和 49 项 Edge 检查，另通过 10 组 Compose 验收、38 项安装包与原生窗口检查。种子 42 下，94 条后端属性和 5 条桌面服务属性合计通过 2,047 个有效生成样本。各层检查有重叠。[逐项结果与验证边界](docs/benchmarks/desktop-1.0.1.json)
+
+本次使用 Python 3.12.3、Node.js 24.11.0 和 Edge。按[本地开发步骤](docs/deployment.md#方式二--本地开发)安装后，在仓库根目录执行以下命令。验收脚本使用临时数据库，关闭外部模型。性能测量请在其他测试结束后单独运行。
+
+```powershell
+$python = (Resolve-Path .\backend\.venv\Scripts\python.exe).Path
+npm.cmd --prefix frontend test
+npm.cmd --prefix frontend run build
+& $python -X utf8 -m pytest desktop/test_server.py -q --hypothesis-seed=42
+Push-Location backend
+& $python -m ruff check app scripts tests alembic
+& $python -X utf8 -m pytest tests -q --hypothesis-seed=42 --hypothesis-show-statistics --tb=short --durations=15 -W error::sqlalchemy.exc.SAWarning
+& $python -X utf8 scripts/benchmark_workflows.py --acceptance
+& $python -X utf8 scripts/verify_compose.py
+& $python -X utf8 scripts/benchmark_workflows.py --samples 5
+Pop-Location
 ```
 
-## 界面预览
+## 更多画面
 
-| 经营大屏 | 菜品分析 |
+![Windows 桌面版经营大屏的指标、趋势、餐段、档口和时段热力图](docs/screenshots/desktop_dashboard.png)
+
+| 智能助手与工具记录 | 工单流转与评估窗口 |
 | --- | --- |
-| ![经营大屏](docs/screenshots/dashboard.png) | ![菜品分析](docs/screenshots/dishes_portfolio.png) |
-| **预测备餐** | **菜单优化** |
-| ![预测备餐](docs/screenshots/forecast.png) | ![菜单优化](docs/screenshots/optimization.png) |
-| **智能助手** | **建议工单** |
-| ![智能助手](docs/screenshots/agent.png) | ![建议工单](docs/screenshots/suggestions.png) |
-| **报告中心** | **闭环详情** |
-| ![报告中心](docs/screenshots/reports.png) | ![闭环详情](docs/screenshots/suggestion_detail.png) |
+| ![规则助手查询经营指标](docs/screenshots/agent.png) | ![工单依据与闭环详情](docs/screenshots/suggestion_detail.png) |
 
-## 质量保障
+<details>
+<summary>查看手机看板、菜品分析、回测、菜单优化、工单与周报</summary>
 
-- 后端 pytest 测试：算法手算夹具、接口集成（数字与独立 raw SQL 对照）、工单状态机负向用例（连错误消息一起断言）、智能体规则/大模型/降级路径、CSV 导入校验。
-- 四份验收脚本（`verify_m1.py` ～ `verify_m4.py`）在真实数据上检查看板口径、四象限与预警、回测优于基线、闭环全流程。
-- 前端 Edge 无头自动化覆盖登录、数据展示、流式对话、工单闭环、报告生成并输出截图。
-- CI：ruff、pytest、前端类型检查与构建、gitleaks 密钥扫描（GitHub Actions）。
+<img src="docs/screenshots/dashboard_mobile.png" alt="390 像素宽度的经营大屏" width="300">
 
-## 文档
+| 菜品分析 | 单菜品回测 |
+| --- | --- |
+| ![四象限和滞销预警](docs/screenshots/dishes_portfolio.png) | ![单菜历史回测](docs/screenshots/forecast.png) |
+| **菜单优化** | **建议工单** |
+| ![四项目标打分](docs/screenshots/optimization.png) | ![工单状态分列](docs/screenshots/suggestions.png) |
 
-- [项目规划](docs/project-plan.md)：定位、范围、里程碑、开源计划
-- [架构设计](docs/architecture.md)：分层、数据库、API、智能体与算法设计
-- [部署手册](docs/deployment.md)：本地开发、Docker Compose、环境变量、常见问题
-- [贡献指南](CONTRIBUTING.md)：代码约定、提交检查、新增工具步骤
+![经营周报](docs/screenshots/reports.png)
 
-## 数据声明
+</details>
 
-仓库与演示使用的数据全部为程序模拟生成（固定随机种子，可复现），不含任何真实个人信息。默认规模：2 个食堂、8 个档口、120 个菜品、180 天 259,949 单订单、416,035 条明细、21,091 条评价、21,600 条浪费记录。支持 CSV（逗号分隔值文件）导入脱敏真实数据。
-
-## 开源协议
-
-[MIT](LICENSE)
+[项目范围](docs/project-plan.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可](LICENSE)

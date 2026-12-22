@@ -1,44 +1,33 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { useHistory } from '../useHistory'
+import {
+  ElButton, ElCard, ElEmpty, ElMessage, ElOption, ElSelect,
+} from 'element-plus'
+import { computed, ref } from 'vue'
 import { marked } from 'marked'
+import DOMPurify from 'dompurify'
 import { fetchReport, fetchReports, generateWeekly } from '../api/reports'
-import type { ReportDetail, ReportInfo } from '../api/types'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
 const canManage = computed(() => ['admin', 'manager'].includes(auth.user?.role || ''))
 
-const reports = ref<ReportInfo[]>([])
-const detail = ref<ReportDetail | null>(null)
+const { rows: reports, detail, loading, saving: generating, open: openReport, save } =
+  useHistory(fetchReports, fetchReport)
 const days = ref(7)
-const loading = ref(false)
-const generating = ref(false)
 
 const html = computed(() =>
-  detail.value ? (marked.parse(detail.value.content_md, { async: false }) as string) : '',
+  detail.value ? DOMPurify.sanitize(marked.parse(detail.value.content_md, { async: false }), {
+    ALLOWED_TAGS: ['h1', 'h2', 'h3', 'p', 'table', 'thead', 'tbody', 'th', 'tr', 'td',
+      'ul', 'ol', 'li', 'strong', 'em', 'code', 'br', 'blockquote'],
+    ALLOWED_ATTR: [],
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
+  }) : '',
 )
 
-async function loadList() {
-  reports.value = await fetchReports()
-}
-
-async function openReport(report: ReportInfo) {
-  detail.value = await fetchReport(report.id)
-}
-
 async function generate() {
-  generating.value = true
-  try {
-    const report = await generateWeekly({ days: days.value })
-    detail.value = report
-    await loadList()
-    ElMessage.success('周报已生成')
-  } catch {
-    // 错误提示由 http 拦截器统一处理
-  } finally {
-    generating.value = false
-  }
+  if (await save(() => generateWeekly({ days: days.value }))) ElMessage.success('周报已生成')
 }
 
 function exportMarkdown() {
@@ -52,20 +41,11 @@ function exportMarkdown() {
   URL.revokeObjectURL(url)
 }
 
-onMounted(async () => {
-  loading.value = true
-  try {
-    await loadList()
-    if (reports.value.length) await openReport(reports.value[0])
-  } finally {
-    loading.value = false
-  }
-})
 </script>
 
 <template>
-  <div v-loading="loading" style="display: flex; gap: 12px; align-items: flex-start">
-    <el-card style="width: 260px; flex-shrink: 0" body-style="padding: 0">
+  <div v-loading="loading" class="reports">
+    <el-card class="report-list" body-style="padding: 0">
       <div style="padding: 12px; border-bottom: 1px solid #eee">
         <div style="display: flex; gap: 8px">
           <el-select v-model="days" style="width: 110px">
@@ -79,20 +59,20 @@ onMounted(async () => {
           只读角色不能生成报告
         </div>
       </div>
-      <div style="max-height: calc(100vh - 240px); overflow-y: auto">
+      <div class="report-rows">
         <div
           v-for="r in reports"
           :key="r.id"
-          :style="{
-            padding: '10px 12px',
-            cursor: 'pointer',
-            background: detail?.id === r.id ? '#ecf5ff' : 'transparent',
-            borderLeft: detail?.id === r.id ? '3px solid #409eff' : '3px solid transparent',
-          }"
+          role="button"
+          tabindex="0"
+          class="history-entry"
+          :aria-pressed="detail?.id === r.id"
+          @keydown.enter.prevent="openReport(r)"
+          @keydown.space.prevent="openReport(r)"
           @click="openReport(r)"
         >
           <div style="font-size: 13px; font-weight: 600">#{{ r.id }} {{ r.period }}</div>
-          <div style="font-size: 11px; color: #909399; margin-top: 2px">{{ r.created_at.slice(0, 16) }}</div>
+          <div style="font-size: 12px; color: var(--muted); margin-top: 2px">{{ r.created_at.slice(0, 16) }}</div>
         </div>
         <div v-if="!reports.length" style="color: #c0c4cc; font-size: 12px; text-align: center; padding: 20px 0">
           暂无报告，点击上方生成
@@ -117,6 +97,16 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.reports { display: flex; gap: 12px; align-items: flex-start; }
+.report-list { width: 260px; flex-shrink: 0; }
+.report-rows { max-height: calc(100vh - 240px); overflow-y: auto; }
+.markdown-body { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .reports { flex-direction: column; align-items: stretch; }
+  .report-list { width: auto; }
+  .report-rows { display: flex; overflow-x: auto; }
+  .history-entry { min-width: 205px; }
+}
 .markdown-body {
   line-height: 1.8;
   font-size: 14px;

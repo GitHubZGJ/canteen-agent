@@ -2,6 +2,7 @@
 from sqlalchemy import MetaData, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
+from app.core.analytics_cache import register_schema
 from app.core.config import settings
 
 # 命名约定：让 SQLite batch 迁移能为反射出的无名约束命名（Alembic 官方推荐）
@@ -34,6 +35,15 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+register_schema(Base.metadata)
+
+
+def begin_sqlite_write(conn):
+    """sqlite3 旧事务模式下 SELECT 和 PRAGMA 不会主动开启持久的写事务。"""
+    if conn.dialect.name == "sqlite" and not conn.connection.driver_connection.in_transaction:
+        conn.exec_driver_sql("BEGIN IMMEDIATE")
 
 
 def get_db():

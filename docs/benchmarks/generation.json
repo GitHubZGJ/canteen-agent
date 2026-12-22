@@ -1,0 +1,117 @@
+{
+  "scope": "生成服务专项检查。拆分前版本为本轮改造期间留存的中间实现。用户操作的 Git 基线、新旧配对样本和各端造数耗时另见 workflows-paired.json。",
+  "environment": {
+    "os": "Windows 11",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "journal_mode": "wal",
+    "foreign_keys": 1,
+    "cache_size": -2000,
+    "synchronous": 2
+  },
+  "seed": 42,
+  "end_date": "2026-11-06",
+  "method": {
+    "timing": "每个版本使用独立 SQLite 文件库。计时从生成服务调用至事务提交返回，每个条件各运行一次。重建前插入一条历史回测和一个带实际量的点。计时不包含后续检查，保留 SQL 计时探针开销。",
+    "checks": "核对 quick_check、foreign_key_check、延迟检查状态、页缓存和待刷新日期。按整数分核对订单明细、每日菜品汇总与小时汇总，验证保留的回测点归属和销量。",
+    "digest": "食堂、档口、菜品、订单、订单明细、评价、浪费记录按主键顺序读取。仅排除数据库自动填写的菜品创建时间。同天数的各次运行指纹一致。",
+    "limits": "45 和 180 天用于局部前后对照，365 天仅验证交付版上限，不能据此推断长期分位数。"
+  },
+  "measurements": [
+    {
+      "date": "2026-12-20",
+      "days": 45,
+      "orders": 77647,
+      "order_items": 124338,
+      "quantity": 142912,
+      "cents": 191445900,
+      "previous_seconds": {
+        "fresh": 4.992,
+        "rebuild": 28.881
+      },
+      "delivery_seconds": {
+        "fresh": 4.578,
+        "rebuild": 5.776
+      },
+      "digest_sha256": "106bee2ba29ecf076f2508b4e4399db7577a46301cf5eb9aa3550223e71f3324",
+      "retained_forecast_points": 1
+    },
+    {
+      "date": "2026-12-20",
+      "days": 180,
+      "orders": 259949,
+      "order_items": 416035,
+      "quantity": 478518,
+      "cents": 641029700,
+      "previous_seconds": {
+        "fresh": 88.904,
+        "rebuild": 96.595
+      },
+      "delivery_seconds": {
+        "fresh": 17.433,
+        "rebuild": 20.364
+      },
+      "digest_sha256": "5b5a395f8f09c52bb4deb5ab5af0be1ff5a938ac22ec42987d0447f8dc80d2bc",
+      "retained_forecast_points": 1
+    },
+    {
+      "date": "2026-12-21",
+      "days": 365,
+      "orders": 606335,
+      "order_items": 970123,
+      "quantity": 1115806,
+      "cents": 1494508600,
+      "previous_seconds": null,
+      "delivery_seconds": {
+        "fresh": 40.226,
+        "rebuild": 46.972
+      },
+      "digest_sha256": "5ef9d514ea296da24bd6da509c492217f4fc29262829c310efeba2a61495c793",
+      "retained_forecast_points": 1
+    }
+  ],
+  "silent_skip": {
+    "date": "2026-12-20",
+    "setup": "临时库一天经营数据，原种子 42，重建种子 43。测试触发器对第一条 waste_record 执行 RAISE(IGNORE)，检验服务是否识别数据库没有主动报错的缺行。",
+    "previous": {
+      "reported": 120,
+      "actual": 119,
+      "seed": 43,
+      "token_unchanged": false
+    },
+    "delivery": {
+      "aborted": true,
+      "actual": 120,
+      "seed": 42,
+      "token_unchanged": true
+    },
+    "paths": [
+      "SQLite 多行 RETURNING",
+      "兼容批量行数核验"
+    ],
+    "property": "test_silently_skipped_insert_cannot_commit_incomplete_dataset"
+  },
+  "experiments": {
+    "date": "2026-12-20",
+    "note": "以下为无历史回测的中间试验，各配置仅运行一次，计时单位为秒，不与上方含历史对照混合。未将缓存调大或临时存储更改引入交付版。",
+    "core_rebuild_45_days": {
+      "default": 43.645,
+      "16_MiB": 41.666,
+      "64_MiB": 41.132
+    },
+    "batch_rebuild_45_days": {
+      "default": 6.749,
+      "16_MiB": 5.65
+    },
+    "batch_rebuild_180_days": {
+      "default": 24.326,
+      "16_MiB": 22.995
+    },
+    "rebuild_14_days": {
+      "core": 12.228,
+      "multi_values": 2.11,
+      "without_deferral_no_history": 12.01,
+      "temp_store_memory": 2.509
+    }
+  }
+}

@@ -2,7 +2,7 @@
 from datetime import date
 
 import pandas as pd
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.analytics.portfolio import (
@@ -14,22 +14,36 @@ from app.analytics.portfolio import (
 )
 from app.analytics.reviews import summarize_reviews, weighted_nutrition
 from app.analytics.waste import find_waste_alerts
+from app.core.analytics_cache import cached_analysis, read_snapshot
 from app.models import Dish
 from app.services.common import df_records, resolve_range
 from app.services.frames import (
     dish_base,
+    dish_sales,
     dish_stats_frame,
-    items_frame,
     reviews_frame,
     waste_frame,
 )
+from app.services.sales import sales
+
+
+def summary(db: Session, start: date | None, end: date | None) -> dict:
+    """四个标签页共用一个数据版本；分项仍可单独调用、独立命中缓存。"""
+    with read_snapshot(db):
+        start, end = resolve_range(db, start, end)
+        return {"portfolio": portfolio(db, start, end), "waste": waste(db, start, end),
+                "reviews": reviews(db, start, end), "nutrition": nutrition(db, start, end)}
 
 
 def _slow_movers(db: Session, dish_df: pd.DataFrame, start: date, end: date) -> list[dict]:
-    df = items_frame(db, start, end)
-    all_dates = list(pd.date_range(start, end).date)
+    # 滞销只依赖区间末尾的一周。
+    all_dates = list(pd.date_range(end=end, periods=min(SLOW_DAYS, (end - start).days + 1)).date)
+    f = sales(db, all_dates[0], end).c
+    stmt = (select(f.dish_id, f.day, func.sum(f.quantity).label("quantity"))
+            .group_by(f.dish_id, f.day))
+    df = pd.read_sql(stmt, db.connection(), parse_dates=["day"])
     if len(df):
-        df["d"] = df["dining_time"].dt.date
+        df["d"] = df["day"].dt.date
         pivot = df.pivot_table(index="dish_id", columns="d", values="quantity",
                                aggfunc="sum", fill_value=0)
     else:
@@ -51,6 +65,7 @@ def _slow_movers(db: Session, dish_df: pd.DataFrame, start: date, end: date) -> 
     return slow
 
 
+@cached_analysis
 def portfolio(db: Session, start: date | None, end: date | None) -> dict:
     start, end = resolve_range(db, start, end)
     df = dish_stats_frame(db, start, end)
@@ -61,6 +76,7 @@ def portfolio(db: Session, start: date | None, end: date | None) -> dict:
             "slow_movers": _slow_movers(db, df, start, end)}
 
 
+@cached_analysis
 def waste(db: Session, start: date | None, end: date | None) -> dict:
     start, end = resolve_range(db, start, end)
     raw = waste_frame(db, start, end)
@@ -92,6 +108,7 @@ def waste(db: Session, start: date | None, end: date | None) -> dict:
     }
 
 
+@cached_analysis
 def reviews(db: Session, start: date | None, end: date | None) -> dict:
     start, end = resolve_range(db, start, end)
     df = reviews_frame(db, start, end)
@@ -102,16 +119,17 @@ def reviews(db: Session, start: date | None, end: date | None) -> dict:
             "negative_recent": df_records(negative[["dish_name", "rating", "content", "created_at"]])}
 
 
+@cached_analysis
 def nutrition(db: Session, start: date | None, end: date | None) -> dict:
     start, end = resolve_range(db, start, end)
-    df = items_frame(db, start, end)
+    df = dish_sales(db, start, end)
     base = dish_base(db)[["dish_id", "category"]]
-    nut = pd.read_sql(select(Dish.id.label("dish_id"), Dish.nutrition_json), db.bind)
+    nut = pd.read_sql(select(Dish.id.label("dish_id"), Dish.nutrition_json), db.connection())
     nut = pd.concat([nut[["dish_id"]], nut["nutrition_json"].apply(pd.Series)], axis=1)
-    merged = (df.merge(base, on="dish_id")
-              .merge(nut[["dish_id", "calories", "protein_g", "fat_g", "carbs_g"]], on="dish_id"))
+    nutrients = nut.reindex(columns=["dish_id", "calories", "protein_g", "fat_g", "carbs_g"])
+    merged = df.merge(base, on="dish_id").merge(nutrients, on="dish_id")
     summary = weighted_nutrition(merged)
-    cat = merged.groupby("category")["amount"].sum().sort_values(ascending=False)
+    cat = merged.groupby("category")["revenue"].sum().sort_values(ascending=False)
     total = float(cat.sum())
     share = [{"category": k, "revenue": round(float(v), 2),
               "share": round(float(v) / total, 4)} for k, v in cat.items()] if total else []

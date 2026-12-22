@@ -1,0 +1,324 @@
+{
+  "measured_date": "2026-12-21",
+  "scope": "交付版的独立阶段诊断。每个场景各一个新进程。共 21 次操作，未合入 workflows-paired.json 的 210 次操作，也未用于计算提速倍数。",
+  "unit": "ms",
+  "days": 180,
+  "seed": 42,
+  "end_date": "2026-11-06",
+  "method": {
+    "driver": "按 backend/scripts/benchmark_workflows.py --scenario <forecast|dashboard|mixed> --json --samples 5 的相同环境、操作和计时边界运行。临时探针只记录时间与资源计数，下面的明细不由原始命令直接输出。每种场景的七表指纹和末次输出校验值与五轮正式复测相同。",
+    "forecast": "用 time.perf_counter 分别包裹 forecast_service._calculate、forecast_service._daily_sales、analytics.forecast._fit。后两项包含在第一项内。fit_ms 为真正执行拟合的耗时数组，命中缓存时略去未调用的函数。persistence_and_return_ms 为 run_forecast 总时长减去 _calculate，包含构造、写库、提交和返回，不等同于纯 SQL 时间。",
+    "browser": "在 measure_flow.mjs 对登录前后、page.goto 返回、看板可见、回测与详情完成、会话与事件流完成、周报渲染完成分别读取 performance.now()。看板计时排除登录，完整流程包含登录。各次均新建浏览器上下文。",
+    "resources": "在计时结束后读取浏览器 PerformanceNavigationTiming 和 PerformanceResourceTiming。带 /assets/ 的资源按 transferSize 求和，包含浏览器报告的协议开销。summary_start_ms 及 dom_content_loaded_ms 相对导航开始。汇总接口、资源加载和渲染有重叠，不能相加。",
+    "limits": "通过本机临时 Uvicorn 静态服务访问各自构建产物，未使用 Nginx 压缩。每个场景只有一次首次、五次重复和一次更新后观测，仅用于定位瓶颈。"
+  },
+  "scenarios": {
+    "forecast": {
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 18973.07,
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "rows": [
+        {
+          "phase": "first",
+          "total_ms": 263.23,
+          "daily_sales_ms": [
+            10.33
+          ],
+          "fit_ms": [
+            74.833,
+            75.535,
+            80.476
+          ],
+          "calculation_ms": [
+            258.063
+          ],
+          "service_ms": 263.226,
+          "persistence_and_return_ms": 5.163
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 5.43,
+          "calculation_ms": [
+            0.541
+          ],
+          "service_ms": 5.43,
+          "persistence_and_return_ms": 4.889
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 6.03,
+          "calculation_ms": [
+            0.631
+          ],
+          "service_ms": 6.027,
+          "persistence_and_return_ms": 5.396
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 4.57,
+          "calculation_ms": [
+            0.408
+          ],
+          "service_ms": 4.575,
+          "persistence_and_return_ms": 4.166
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 4.69,
+          "calculation_ms": [
+            0.412
+          ],
+          "service_ms": 4.693,
+          "persistence_and_return_ms": 4.281
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 6.62,
+          "calculation_ms": [
+            0.676
+          ],
+          "service_ms": 6.618,
+          "persistence_and_return_ms": 5.942
+        },
+        {
+          "phase": "after_write",
+          "total_ms": 77.29,
+          "daily_sales_ms": [
+            5.805
+          ],
+          "fit_ms": [
+            59.391
+          ],
+          "calculation_ms": [
+            73.209
+          ],
+          "service_ms": 77.294,
+          "persistence_and_return_ms": 4.085
+        }
+      ]
+    },
+    "dashboard": {
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 17442.21,
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "rows": [
+        {
+          "phase": "first",
+          "total_ms": 720.89,
+          "login_ms": 259.728,
+          "goto_ms": 487.035,
+          "display_after_goto_ms": 233.85,
+          "assets": 28,
+          "asset_bytes": 1469270,
+          "dom_content_loaded_ms": 458.6,
+          "summary_requests": 1,
+          "summary_start_ms": 460.5,
+          "summary_duration_ms": 127.4
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 351.16,
+          "login_ms": 239.527,
+          "goto_ms": 97.664,
+          "display_after_goto_ms": 253.493,
+          "assets": 28,
+          "asset_bytes": 1469270,
+          "dom_content_loaded_ms": 69.1,
+          "summary_requests": 1,
+          "summary_start_ms": 70.1,
+          "summary_duration_ms": 59.8
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 322.23,
+          "login_ms": 236.076,
+          "goto_ms": 93.241,
+          "display_after_goto_ms": 228.99,
+          "assets": 28,
+          "asset_bytes": 1469270,
+          "dom_content_loaded_ms": 67.9,
+          "summary_requests": 1,
+          "summary_start_ms": 70,
+          "summary_duration_ms": 51.9
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 304.38,
+          "login_ms": 220.227,
+          "goto_ms": 81.143,
+          "display_after_goto_ms": 223.236,
+          "assets": 28,
+          "asset_bytes": 1469270,
+          "dom_content_loaded_ms": 55.7,
+          "summary_requests": 1,
+          "summary_start_ms": 57.2,
+          "summary_duration_ms": 50.3
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 307.96,
+          "login_ms": 224.836,
+          "goto_ms": 81.227,
+          "display_after_goto_ms": 226.724,
+          "assets": 28,
+          "asset_bytes": 1469270,
+          "dom_content_loaded_ms": 56.8,
+          "summary_requests": 1,
+          "summary_start_ms": 58.2,
+          "summary_duration_ms": 55.3
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 335.43,
+          "login_ms": 212.931,
+          "goto_ms": 95.836,
+          "display_after_goto_ms": 239.586,
+          "assets": 28,
+          "asset_bytes": 1469270,
+          "dom_content_loaded_ms": 70.8,
+          "summary_requests": 1,
+          "summary_start_ms": 72.8,
+          "summary_duration_ms": 63.2
+        },
+        {
+          "phase": "after_write",
+          "total_ms": 339.12,
+          "login_ms": 235.737,
+          "goto_ms": 95.613,
+          "display_after_goto_ms": 243.495,
+          "assets": 28,
+          "asset_bytes": 1469270,
+          "dom_content_loaded_ms": 65.5,
+          "summary_requests": 1,
+          "summary_start_ms": 66.6,
+          "summary_duration_ms": 125.2
+        }
+      ]
+    },
+    "mixed": {
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 23870.16,
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "rows": [
+        {
+          "phase": "first",
+          "total_ms": 2475.71,
+          "login_ms": 304.457,
+          "goto_ms": 643.407,
+          "display_after_goto_ms": 317.591,
+          "forecast_detail_ms": 346.517,
+          "agent_ms": 83.063,
+          "report_ms": 780.665,
+          "assets": 35,
+          "asset_bytes": 1594591,
+          "dom_content_loaded_ms": 598.1,
+          "summary_requests": 1,
+          "summary_start_ms": 600.3,
+          "summary_duration_ms": 163.6
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 1100.53,
+          "login_ms": 275.998,
+          "goto_ms": 148.48,
+          "display_after_goto_ms": 282.858,
+          "forecast_detail_ms": 24.008,
+          "agent_ms": 33.117,
+          "report_ms": 336.061,
+          "assets": 35,
+          "asset_bytes": 1594591,
+          "dom_content_loaded_ms": 100,
+          "summary_requests": 1,
+          "summary_start_ms": 102.8,
+          "summary_duration_ms": 90
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 1051.53,
+          "login_ms": 251.016,
+          "goto_ms": 86.979,
+          "display_after_goto_ms": 271.118,
+          "forecast_detail_ms": 21.889,
+          "agent_ms": 27.816,
+          "report_ms": 392.708,
+          "assets": 35,
+          "asset_bytes": 1594591,
+          "dom_content_loaded_ms": 61.3,
+          "summary_requests": 1,
+          "summary_start_ms": 63.2,
+          "summary_duration_ms": 59.8
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 1098.97,
+          "login_ms": 245.027,
+          "goto_ms": 103.432,
+          "display_after_goto_ms": 309.58,
+          "forecast_detail_ms": 21.225,
+          "agent_ms": 28.697,
+          "report_ms": 390.985,
+          "assets": 35,
+          "asset_bytes": 1594591,
+          "dom_content_loaded_ms": 72.2,
+          "summary_requests": 1,
+          "summary_start_ms": 74.5,
+          "summary_duration_ms": 80.5
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 1039.63,
+          "login_ms": 231.932,
+          "goto_ms": 85.303,
+          "display_after_goto_ms": 263.693,
+          "forecast_detail_ms": 20.453,
+          "agent_ms": 28.086,
+          "report_ms": 410.16,
+          "assets": 35,
+          "asset_bytes": 1594591,
+          "dom_content_loaded_ms": 59.2,
+          "summary_requests": 1,
+          "summary_start_ms": 60.9,
+          "summary_duration_ms": 58.9
+        },
+        {
+          "phase": "repeat",
+          "total_ms": 1088.62,
+          "login_ms": 239.994,
+          "goto_ms": 110.189,
+          "display_after_goto_ms": 288.475,
+          "forecast_detail_ms": 21.414,
+          "agent_ms": 27.057,
+          "report_ms": 401.485,
+          "assets": 35,
+          "asset_bytes": 1594591,
+          "dom_content_loaded_ms": 80.5,
+          "summary_requests": 1,
+          "summary_start_ms": 82.4,
+          "summary_duration_ms": 61.8
+        },
+        {
+          "phase": "after_write",
+          "total_ms": 1392.21,
+          "login_ms": 256.861,
+          "goto_ms": 117.373,
+          "display_after_goto_ms": 283.052,
+          "forecast_detail_ms": 131.024,
+          "agent_ms": 80.758,
+          "report_ms": 523.135,
+          "assets": 35,
+          "asset_bytes": 1594591,
+          "dom_content_loaded_ms": 83.8,
+          "summary_requests": 1,
+          "summary_start_ms": 84.9,
+          "summary_duration_ms": 177
+        }
+      ]
+    }
+  }
+}

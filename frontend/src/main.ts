@@ -1,9 +1,30 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import ElementPlus from 'element-plus'
+import { ElLoading } from 'element-plus'
 import 'element-plus/dist/index.css'
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import App from './App.vue'
 import router from './router'
 
-createApp(App).use(createPinia()).use(router).use(ElementPlus, { locale: zhCn }).mount('#app')
+function mount() {
+  createApp(App).use(createPinia()).use(router).use(ElLoading).mount('#app')
+}
+
+if (import.meta.env.MODE === 'desktop') {
+  import('./desktop/connection').then(m => m.connect()).then(mount).catch(() => {
+    const root = document.getElementById('app')!
+    root.textContent = '无法连接本机工作区。'
+    const retry = document.createElement('button')
+    retry.textContent = '重新连接'
+    retry.onclick = () => location.reload()
+    root.append(retry)
+  })
+} else {
+  mount()
+}
+
+// 跨标签页切换账户后，不让旧页面继续展示上一位用户的数据或使用新令牌写入。
+window.addEventListener('storage', event => {
+  if (event.storageArea === localStorage && (event.key === null || event.key === 'token')) {
+    window.location.reload()
+  }
+})

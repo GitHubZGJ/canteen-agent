@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import {
+  ElButton, ElCard, ElDescriptions, ElDescriptionsItem, ElDialog, ElDrawer, ElForm,
+  ElFormItem, ElInput, ElMessage, ElMessageBox, ElOption, ElPagination, ElSelect, ElTable, ElTableColumn,
+  ElTag, ElTimeline, ElTimelineItem,
+} from 'element-plus'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   createSuggestion,
   evaluateSuggestion,
@@ -10,6 +14,8 @@ import {
   reviewSuggestion,
 } from '../api/suggestions'
 import type { SuggestionDetail, SuggestionInfo } from '../api/types'
+import { latestRequest } from '../latestRequest'
+import { changeColor } from '../analysisDisplay'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -40,6 +46,12 @@ const PCT_METRICS = new Set(['gross_margin', 'waste_rate'])
 const MONEY_METRICS = new Set(['revenue', 'avg_value'])
 
 const items = ref<SuggestionInfo[]>([])
+const page = ref(1)
+const pageSize = 100
+const total = ref(0)
+const beginList = latestRequest()
+const beginDetail = latestRequest()
+const acting = ref(false)
 const loading = ref(false)
 const drawer = ref(false)
 const detail = ref<SuggestionDetail | null>(null)
@@ -65,68 +77,75 @@ function fmtDelta(metric: string, delta: number) {
   return `${delta >= 0 ? '+' : ''}${delta.toFixed(2)}`
 }
 
-async function load() {
+async function load(target = page.value) {
+  const active = beginList()
   loading.value = true
   try {
-    const data = await fetchSuggestions({ page: 1, page_size: 100 })
+    const data = await fetchSuggestions({ page: target, page_size: pageSize })
+    if (!active()) return
     items.value = data.items
+    total.value = data.total
+    page.value = target
+  } catch {
+    // 请求层已提示失败，保留上一次成功加载的工单。
   } finally {
-    loading.value = false
+    if (active()) loading.value = false
   }
 }
 
 async function openDetail(item: SuggestionInfo) {
-  detail.value = await fetchSuggestionDetail(item.id)
-  drawer.value = true
+  if (acting.value) return
+  const active = beginDetail()
+  try {
+    const record = await fetchSuggestionDetail(item.id)
+    if (!active()) return
+    detail.value = record
+    drawer.value = true
+  } catch {
+    // 详情未加载时不打开抽屉。
+  }
 }
 
-async function refresh() {
-  await load()
-  if (detail.value) detail.value = await fetchSuggestionDetail(detail.value.id)
+async function changeStatus(title: string, prompt: string, confirm: string, success: string,
+                            submit: (id: number, note: string) => Promise<SuggestionDetail>) {
+  if (!detail.value || acting.value) return
+  const id = detail.value.id
+  acting.value = true
+  try {
+    const { value } = await ElMessageBox.prompt(prompt, title, {
+      inputValue: '', confirmButtonText: confirm, cancelButtonText: '取消',
+      inputValidator: text => !text || text.length <= 500 || '说明最多 500 字',
+    })
+    const updated = await submit(id, value || '')
+    if (detail.value?.id === id) detail.value = updated
+    ElMessage.success(success)
+    await load()
+  } catch (reason) {
+    if (reason !== 'cancel' && reason !== 'close') await load()
+  } finally {
+    acting.value = false
+  }
 }
 
-async function onReview(approve: boolean) {
-  if (!detail.value) return
-  const { value } = await ElMessageBox.prompt(
-    approve ? '填写采纳说明（可留空）' : '填写驳回原因（可留空）',
-    approve ? '采纳建议' : '驳回建议',
-    { inputValue: '', confirmButtonText: approve ? '采纳' : '驳回', cancelButtonText: '取消' },
-  ).catch(() => ({ value: null }))
-  if (value === null) return
-  await reviewSuggestion(detail.value.id, approve, value)
-  ElMessage.success(approve ? '已采纳' : '已驳回')
-  await refresh()
+function onReview(approve: boolean) {
+  const label = approve ? '采纳' : '驳回'
+  return changeStatus(label + '建议', '填写' + label + '说明（可留空）', label, '已' + label,
+    (id, note) => reviewSuggestion(id, approve, note))
 }
 
-async function onExecute() {
-  if (!detail.value) return
-  const { value } = await ElMessageBox.prompt('填写执行说明（可留空）', '执行登记', {
-    inputValue: '',
-    confirmButtonText: '登记',
-    cancelButtonText: '取消',
-  }).catch(() => ({ value: null }))
-  if (value === null) return
-  await executeSuggestion(detail.value.id, value)
-  ElMessage.success('已登记执行')
-  await refresh()
+function onExecute() {
+  return changeStatus('执行登记', '填写执行说明（可留空）', '登记', '已登记执行', executeSuggestion)
 }
 
-async function onEvaluate() {
-  if (!detail.value) return
-  const { value } = await ElMessageBox.prompt(
-    '填写复盘说明（可留空）。评估基于执行前后等长窗口的前后对比，非严格因果。',
-    '效果评估',
-    { inputValue: '', confirmButtonText: '评估并归档', cancelButtonText: '取消' },
-  ).catch(() => ({ value: null }))
-  if (value === null) return
-  await evaluateSuggestion(detail.value.id, value)
-  ElMessage.success('评估完成，工单已闭环')
-  await refresh()
+function onEvaluate() {
+  return changeStatus('效果评估', '填写复盘说明（可留空）。评估基于执行前后等长窗口的前后对比，非严格因果。',
+    '评估并归档', '评估完成，工单已闭环', evaluateSuggestion)
 }
 
 async function onCreate() {
-  if (!form.title.trim()) {
-    ElMessage.warning('请填写标题')
+  if (creating.value) return
+  if (form.title.trim().length < 2) {
+    ElMessage.warning('标题至少需要 2 个字符')
     return
   }
   creating.value = true
@@ -136,13 +155,15 @@ async function onCreate() {
     createDialog.value = false
     form.title = ''
     form.note = ''
-    await load()
+    await load(1)
+  } catch {
+    // 请求层已显示错误，保留未保存的内容。
   } finally {
     creating.value = false
   }
 }
 
-onMounted(load)
+onMounted(() => load())
 </script>
 
 <template>
@@ -159,11 +180,11 @@ onMounted(load)
       </div>
     </el-card>
 
-    <div style="display: flex; gap: 12px; align-items: flex-start">
+    <div class="board">
       <div
         v-for="col in grouped"
         :key="col.status"
-        style="flex: 1 1 0; min-width: 0; background: #f0f2f5; border-radius: 8px; padding: 8px"
+        style="min-width: 0; background: #e9efef; border-radius: 8px; padding: 8px"
       >
         <div style="display: flex; justify-content: space-between; padding: 4px 6px 8px">
           <span :style="{ color: col.color, fontWeight: 600, fontSize: '13px' }">{{ col.label }}</span>
@@ -173,25 +194,36 @@ onMounted(load)
           v-for="item in col.items"
           :key="item.id"
           shadow="hover"
-          style="margin-bottom: 8px; cursor: pointer"
+          role="button"
+          tabindex="0"
+          style="margin-bottom: 8px; cursor: pointer; overflow-wrap: anywhere"
           body-style="padding: 10px"
           @click="openDetail(item)"
+          @keydown.enter.prevent="openDetail(item)"
+          @keydown.space.prevent="openDetail(item)"
         >
           <div style="font-size: 13px; font-weight: 600; line-height: 1.4">
+            <el-tag v-if="item.archived" size="small" type="info">历史只读</el-tag>
             #{{ item.id }} {{ item.title }}
           </div>
           <div style="margin-top: 6px; display: flex; justify-content: space-between; align-items: center">
             <el-tag size="small" type="info">{{ TYPE_LABELS[item.type] ?? item.type }}</el-tag>
             <span style="color: #909399; font-size: 11px">{{ item.created_by_name }}</span>
           </div>
-          <div style="color: #c0c4cc; font-size: 11px; margin-top: 4px">
+          <div style="color: var(--muted); font-size: 12px; margin-top: 4px">
             {{ item.created_at.slice(0, 16) }}
           </div>
         </el-card>
-        <div v-if="!col.items.length" style="color: #c0c4cc; font-size: 12px; text-align: center; padding: 16px 0">
+        <div v-if="!col.items.length" style="color: var(--muted); font-size: 12px; text-align: center; padding: 16px 0">
           暂无
         </div>
       </div>
+    </div>
+
+    <div v-if="total > pageSize" style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px">
+      <span>共 {{ total }} 条，状态数量仅统计本页</span>
+      <el-pagination :current-page="page" :page-size="pageSize" :total="total"
+        layout="prev, pager, next" @current-change="load" />
     </div>
 
     <el-drawer v-model="drawer" size="48%" :title="detail ? `#${detail.id} ${detail.title}` : '工单详情'">
@@ -205,21 +237,33 @@ onMounted(load)
           <el-descriptions-item label="评估窗口">{{ detail.evaluate_after_days }} 天</el-descriptions-item>
         </el-descriptions>
 
-        <div v-if="canManage" style="margin-bottom: 12px; display: flex; gap: 8px">
+        <p v-if="detail.archived" class="archive-note">
+          这张工单来自旧数据集或升级前的记录，保留原状态供查阅。请按当前数据重新创建工单。
+        </p>
+        <div v-else-if="canManage" style="margin-bottom: 12px; display: flex; gap: 8px">
           <template v-if="detail.status === 'draft'">
-            <el-button type="success" size="small" @click="onReview(true)">采纳</el-button>
-            <el-button type="danger" size="small" @click="onReview(false)">驳回</el-button>
+            <el-button type="success" size="small" :disabled="acting" @click="onReview(true)">采纳</el-button>
+            <el-button type="danger" size="small" :disabled="acting" @click="onReview(false)">驳回</el-button>
           </template>
-          <el-button v-if="detail.status === 'approved'" type="primary" size="small" @click="onExecute">
+          <el-button v-if="detail.status === 'approved'" type="primary" size="small" :disabled="acting" @click="onExecute">
             执行登记
           </el-button>
-          <el-button v-if="detail.status === 'in_progress'" type="warning" size="small" @click="onEvaluate">
+          <el-button v-if="detail.status === 'in_progress'" type="warning" size="small" :disabled="acting" @click="onEvaluate">
             效果评估并闭环
           </el-button>
         </div>
 
         <h4>建议内容</h4>
-        <pre style="background: #f5f7fa; padding: 10px; border-radius: 6px; font-size: 12px; white-space: pre-wrap">{{ JSON.stringify(detail.content, null, 2) }}</pre>
+        <div class="suggestion-body">
+          <div v-if="detail.run_id">来源为菜单优化 #{{ detail.run_id }}</div>
+          <div v-if="detail.content.action">建议动作　{{ detail.content.action }}</div>
+          <div v-if="detail.content.reason">调整依据　{{ detail.content.reason }}</div>
+          <div v-if="detail.content.note">{{ detail.content.note }}</div>
+          <details :open="!detail.content.action && !detail.content.reason && !detail.content.note">
+            <summary>查看原始内容</summary>
+            <pre>{{ JSON.stringify(detail.content, null, 2) }}</pre>
+          </details>
+        </div>
 
         <h4>状态流转</h4>
         <el-timeline>
@@ -247,7 +291,7 @@ onMounted(load)
             </el-table-column>
             <el-table-column label="变化">
               <template #default="{ row }">
-                <span :style="{ color: row.delta >= 0 ? '#67c23a' : '#f56c6c' }">
+                <span :style="{ color: changeColor(row.delta, row.metric === 'waste_rate') }">
                   {{ fmtDelta(row.metric, row.delta) }}
                 </span>
               </template>
@@ -278,3 +322,19 @@ onMounted(load)
     </el-dialog>
   </div>
 </template>
+
+<style scoped>
+.suggestion-body { background: #f5f8f8; padding: 12px; border-radius: 6px; line-height: 1.8; overflow-wrap: anywhere; }
+.suggestion-body summary { cursor: pointer; font-size: 13px; color: var(--accent); }
+.suggestion-body pre { white-space: pre-wrap; font-size: 12px; }
+.board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+@media (max-width: 1120px) {
+  .board { grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr)); }
+}
+.archive-note { color: var(--muted); font-size: 13px; line-height: 1.6; margin: 12px 0; }
+</style>

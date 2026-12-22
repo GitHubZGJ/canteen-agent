@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import {
+  ElButton, ElCard, ElForm, ElFormItem, ElInput, ElMessage, type FormInstance,
+} from 'element-plus'
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, type FormInstance } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
@@ -15,9 +17,10 @@ const rules = {
 }
 
 async function onSubmit() {
-  await formRef.value?.validate()
+  if (loading.value) return
   loading.value = true
   try {
+    await formRef.value?.validate()
     await auth.login(form.username, form.password)
     ElMessage.success('登录成功')
     router.push('/dashboard')
@@ -31,25 +34,25 @@ async function onSubmit() {
 
 <template>
   <div
-    style="height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1f2d3d, #2b5876)"
+    style="min-height: 100dvh; display: grid; place-items: center; background: #eaf2f1"
   >
-    <el-card style="width: 380px">
-      <h2 style="text-align: center; margin-top: 0">校园食堂智能体</h2>
-      <p style="text-align: center; color: #909399; font-size: 13px">
-        就餐数据分析与菜品优化决策闭环
+    <el-card style="width: min(390px, calc(100vw - 32px)); padding: 14px; box-sizing: border-box">
+      <h2 style="margin: 0; font-size: 24px">校园食堂智能体</h2>
+      <p style="color: var(--muted); margin: 6px 0 24px">
+        登录后查看经营数据、备餐预测与建议工单
       </p>
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="onSubmit">
         <el-form-item label="账号" prop="username">
-          <el-input v-model="form.username" placeholder="admin" size="large" />
+          <el-input v-model="form.username" placeholder="请输入账号" autocomplete="username" size="large" />
         </el-form-item>
         <el-form-item label="密码" prop="password">
           <el-input
             v-model="form.password"
             type="password"
             show-password
-            placeholder="Admin@123"
+            placeholder="请输入密码"
             size="large"
-            @keyup.enter="onSubmit"
+            autocomplete="current-password"
           />
         </el-form-item>
         <el-button
@@ -62,9 +65,6 @@ async function onSubmit() {
           登录
         </el-button>
       </el-form>
-      <p style="color: #909399; font-size: 12px; text-align: center; margin-bottom: 0">
-        演示账号：admin / Admin@123
-      </p>
     </el-card>
   </div>
 </template>

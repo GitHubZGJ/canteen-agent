@@ -1,0 +1,1099 @@
+{
+  "date": "2026-12-21",
+  "scope": "Windows 本机，隔离 SQLite 库和回环端口，外部模型关闭。后端全量、业务和浏览器于 12 月 21 日复测。首次 Docker 验收及依赖快照为 12 月 20 日，增加预压缩后的 8 组容器验收见 supplemental.docker。",
+  "history": {
+    "base": "a4f0e51",
+    "visible_commits": 1,
+    "shallow": false,
+    "commands": [
+      "git rev-list --all --count",
+      "git rev-parse --is-shallow-repository",
+      "git log --all --oneline"
+    ],
+    "baseline_patch_sha256": "0d08fe888e986896840c1459b39da54b4094ecae69343d77715495d87d25a93f",
+    "applied_to_isolated_clone": true
+  },
+  "environment": {
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "node": "24.11.0",
+    "npm": "11.12.0",
+    "docker_engine": "29.10.1",
+    "compose": "5.8.1",
+    "browser": "Microsoft Edge headless",
+    "desktop": [
+      1440,
+      900
+    ],
+    "mobile": [
+      390,
+      844
+    ]
+  },
+  "backend": {
+    "command": "python -X utf8 -m pytest tests -q --hypothesis-seed=42 --hypothesis-show-statistics --tb=short --durations=15 -W error::sqlalchemy.exc.SAWarning",
+    "passed": 172,
+    "seconds": 118.76,
+    "hypothesis": {
+      "seed": 42,
+      "properties": 69,
+      "generated_passing": 1636,
+      "invalid_discarded": 49,
+      "explicit_examples_counted_separately": 46,
+      "cases": [
+        {
+          "file": "backend/tests/test_agent_api.py",
+          "line": 74,
+          "name": "test_overlapping_messages_cannot_interleave_history",
+          "property": "同一会话的并发请求被拒绝且不写入历史，其他会话可继续，结束后释放占用",
+          "passing": 6,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_agent_api.py",
+          "line": 114,
+          "name": "test_failed_stream_releases_turn_and_rejects_blank_content",
+          "property": "空白消息被拒绝，连续发生流异常后同一会话仍可再次正常响应",
+          "passing": 6,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_agent_recovery.py",
+          "line": 71,
+          "name": "test_repeated_write_and_provider_failure_keep_one_draft_and_history",
+          "property": "本轮重复写操作只建一份草稿，模型故障后仍有可恢复答复和审计",
+          "passing": 10,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_agent_recovery.py",
+          "line": 88,
+          "name": "test_empty_catalog_cannot_create_unsubstantiated_draft",
+          "property": "缺少订单时，无论是否已有菜单，四种建议信号都不能创建无依据的草稿",
+          "passing": 8,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_agent_recovery.py",
+          "line": 100,
+          "name": "test_provider_failure_after_report_does_not_replay_weekly",
+          "property": "周报提交后上游失败不重放",
+          "passing": 5,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_agent_recovery.py",
+          "line": 115,
+          "name": "test_tool_budget_counts_individual_calls_even_in_one_reply",
+          "property": "单条模型回复中的多次调用逐项消耗预算",
+          "passing": 8,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_agent_recovery.py",
+          "line": 130,
+          "name": "test_invalid_provider_args_never_use_default_write_arguments",
+          "property": "畸形、重复键、非有限或未知参数不能触发默认写入",
+          "passing": 12,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_agent_recovery.py",
+          "line": 169,
+          "name": "test_stream_close_after_success_preserves_audited_result",
+          "property": "在工具开始前或提交后断流，只有已完成的草稿、事件、审计和可恢复答复保留",
+          "passing": 10,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_agent_recovery.py",
+          "line": 183,
+          "name": "test_revoked_turn_cannot_write_or_continue_after_wait",
+          "property": "等待中撤权或改密后停止后续操作，先前提交保留",
+          "passing": 12,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_agent_recovery.py",
+          "line": 205,
+          "name": "test_audit_insert_failure_rolls_back_business_write",
+          "property": "业务、事件、日志、答复和工具审计任一写入失败，只回滚当前工具并保留前序提交",
+          "passing": 20,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_analysis_api.py",
+          "line": 151,
+          "name": "test_raw_reconciliation_includes_the_entire_last_second",
+          "property": "原始 SQL 和看板同时包含末日最后一秒的微秒记录，排除次日零点，覆盖最小和最大日期",
+          "passing": 15,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_analysis_api.py",
+          "line": 177,
+          "name": "test_slow_mover_audit_uses_real_menu_size_and_calendar_days",
+          "property": "独立滞销对账使用实际档口菜品数与连续七个自然日，空档口、停业日和压线样本不会误报",
+          "passing": 45,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_auth.py",
+          "line": 134,
+          "name": "test_session_version_advances_only_on_committed_password_changes",
+          "property": "仅已提交的改密提高会话版本，回滚不使旧登录失效",
+          "passing": 20,
+          "discarded": 1
+        },
+        {
+          "file": "backend/tests/test_auth.py",
+          "line": 170,
+          "name": "test_login_window_tracks_only_recent_account_failures",
+          "property": "限流窗口只保留最近失败及进行中的尝试",
+          "passing": 30,
+          "discarded": 1
+        },
+        {
+          "file": "backend/tests/test_cache_properties.py",
+          "line": 31,
+          "name": "test_external_commits_and_rollbacks_follow_exact_state",
+          "property": "插入、更新、删除和回滚后，各连接看到正确版本",
+          "passing": 20,
+          "discarded": 4
+        },
+        {
+          "file": "backend/tests/test_cache_properties.py",
+          "line": 106,
+          "name": "test_default_range_and_hourly_facts_share_one_snapshot",
+          "property": "日期上界和小时汇总来自同一快照，后续请求能看到新日期",
+          "passing": 8,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_cache_properties.py",
+          "line": 141,
+          "name": "test_identity_map_cannot_pollute_shared_dish_cache",
+          "property": "旧 ORM 实体不会把过期菜名或档口名写入共享缓存",
+          "passing": 6,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_cache_properties.py",
+          "line": 166,
+          "name": "test_report_reads_one_snapshot_across_sections",
+          "property": "周报指标与排行不混用两次提交",
+          "passing": 6,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_cache_properties.py",
+          "line": 198,
+          "name": "test_report_origin_follows_only_accepted_batches_and_preserves_archives",
+          "property": "仅成功写入的批次更新来源，归档周报保留原文",
+          "passing": 6,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_data_api.py",
+          "line": 20,
+          "name": "test_imported_review_is_plain_text_in_weekly_and_actions_are_audited",
+          "property": "评价换行和标记字符不会在周报新增标题、图片或标签，保留原文且操作日志不带正文",
+          "passing": 9,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_data_api.py",
+          "line": 89,
+          "name": "test_import_orders_with_duplicate",
+          "property": "同一批和整批重试的重复订单仅接受第一次合法数量，错误行号按原始文件返回",
+          "passing": 8,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_development_tools.py",
+          "line": 23,
+          "name": "test_cloned_clients_keep_separate_state",
+          "property": "同一模板的独立客户端交错写入时相互隔离",
+          "passing": 5,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_development_tools.py",
+          "line": 81,
+          "name": "test_retire_rechecks_ownership_after_sharing_conflicts",
+          "property": "短暂的文件冲突后重试重新核验实例，保留后继实例与其停止请求",
+          "passing": 10,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_development_tools.py",
+          "line": 150,
+          "name": "test_scan_covers_config_and_source_without_echoing_values",
+          "property": "源文件或配置命中密钥时仅报告位置与变量名",
+          "passing": 8,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_development_tools.py",
+          "line": 169,
+          "name": "test_live_check_never_accepts_incomplete_or_fallback_events",
+          "property": "真实模型验收拒绝缺帧、重复帧、错误、拒权、规则降级和本地合成回答",
+          "passing": 40,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_development_tools.py",
+          "line": 200,
+          "name": "test_probe_does_not_log_provider_response",
+          "property": "模拟供应商返回异常状态、空答复、坏格式或断网时不泄漏响应，只有有效答复通过探测",
+          "passing": 25,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_development_tools.py",
+          "line": 222,
+          "name": "test_paired_timing_rejects_incomplete_or_nonequivalent_runs",
+          "property": "配对计时按全部样本取中位数，缺轮、重复、无效耗时、经营表或末次结果不一致时拒绝报告倍数",
+          "passing": 30,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_forecast.py",
+          "line": 62,
+          "name": "test_model_cache_equals_fresh_fit_and_is_mutation_safe",
+          "property": "缓存拟合与全新拟合一致，修改返回数组不污染后续调用",
+          "passing": 8,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_forecast.py",
+          "line": 72,
+          "name": "test_fixed_origin_repeats_last_training_week",
+          "property": "季节朴素预测只重复训练期最后一周",
+          "passing": 100,
+          "discarded": 7
+        },
+        {
+          "file": "backend/tests/test_forecast.py",
+          "line": 79,
+          "name": "test_zero_demand_changes_mae_but_does_not_enter_mape",
+          "property": "零销量参与绝对误差，排除在百分比误差之外，全零销量时百分比误差缺省",
+          "passing": 40,
+          "discarded": 3
+        },
+        {
+          "file": "backend/tests/test_forecast.py",
+          "line": 95,
+          "name": "test_training_eligibility_requires_both_volume_and_active_days",
+          "property": "拟合资格同时满足有效销量日和总销量下限，补零天数不能代替有效销量日",
+          "passing": 32,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_generator.py",
+          "line": 69,
+          "name": "test_interrupted_rebuild_preserves_previous_generation",
+          "property": "重建分批写入前后中断时，七张经营表指纹、版本和数据来源不变",
+          "passing": 6,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_generator.py",
+          "line": 116,
+          "name": "test_rebuild_preserves_forecast_identity_or_rolls_back",
+          "property": "历史菜品、档口和食堂身份不能在重建时悄悄改变，失配时整批回滚",
+          "passing": 12,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_generator.py",
+          "line": 167,
+          "name": "test_silently_skipped_insert_cannot_commit_incomplete_dataset",
+          "property": "七表任一插入被触发器静默跳过时，多行插入和兼容路径都拒绝提交，旧数据、来源和版本不变",
+          "passing": 14,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_input_boundaries.py",
+          "line": 44,
+          "name": "test_audit_clock_uses_configured_business_timezone",
+          "property": "审计时间按配置的经营时区转换",
+          "passing": 24,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_input_boundaries.py",
+          "line": 54,
+          "name": "test_invalid_timezone_fails_early",
+          "property": "无效经营时区在配置加载时被拒绝",
+          "passing": 100,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_input_boundaries.py",
+          "line": 74,
+          "name": "test_invalid_association_has_no_side_effect",
+          "property": "缺失或超出数据库范围的优化运行编号不会产生工单或操作记录",
+          "passing": 10,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_input_boundaries.py",
+          "line": 89,
+          "name": "test_dates_outside_a_computable_window_are_rejected",
+          "property": "开始日超出日历下界时拒绝生成与周报，原经营来源和报告均不改变",
+          "passing": 16,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_input_boundaries.py",
+          "line": 114,
+          "name": "test_invalid_amounts_and_nutrition_leave_valid_rows_intact",
+          "property": "非法金额或营养值不会使同文件合法行丢失",
+          "passing": 15,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_input_boundaries.py",
+          "line": 132,
+          "name": "test_nonfinite_nested_content_cannot_persist_or_poison_history",
+          "property": "嵌套深度变化时非有限值均不能写入，已有坏数据仍可安全列出且原始内容保持不变",
+          "passing": 8,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_input_boundaries.py",
+          "line": 155,
+          "name": "test_empty_ranges_are_serializable_and_balanced",
+          "property": "空区间可序列化，分组与总量一致",
+          "passing": 6,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_input_boundaries.py",
+          "line": 177,
+          "name": "test_overflowing_order_does_not_lose_valid_neighbor",
+          "property": "超限订单的相邻合法行仍能入库",
+          "passing": 12,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_input_boundaries.py",
+          "line": 197,
+          "name": "test_malformed_csv_is_a_controlled_error",
+          "property": "不同换行方式下，CSV 未闭合引号或超大字段均返回可定位的受控行号错误",
+          "passing": 18,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_input_boundaries.py",
+          "line": 208,
+          "name": "test_duplicate_names_cannot_silently_route_to_last_row",
+          "property": "同名档口与同档口重名菜品不能将订单或评价错误写入其中一项，失败时批次来源不变",
+          "passing": 10,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_legacy_database.py",
+          "line": 40,
+          "name": "test_known_layouts_upgrade_without_losing_data",
+          "property": "已知无版本布局可反复升级，保留用户与外键完整性",
+          "passing": 20,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_legacy_database.py",
+          "line": 88,
+          "name": "test_unknown_replacement_is_never_stamped_or_dropped",
+          "property": "同名异义视图或触发器不会被错误接管",
+          "passing": 5,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_legacy_database.py",
+          "line": 116,
+          "name": "test_interrupted_upgrade_cannot_leave_a_marker_or_partial_ddl",
+          "property": "旧库接管中断时，表、视图、触发器和版本标记一起回滚，原库可重新升级",
+          "passing": 6,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_metrics.py",
+          "line": 42,
+          "name": "test_kpi_ratios_are_scale_invariant_and_missing_values_stay_undefined",
+          "property": "按相同比例扩充样本时均价、毛利率、浪费率和评分不变，基期为零或缺失时不计算环比",
+          "passing": 40,
+          "discarded": 1
+        },
+        {
+          "file": "backend/tests/test_migrations.py",
+          "line": 24,
+          "name": "test_upgrade_existing_forecast_history",
+          "property": "保留可归属及无法归属的旧预测点",
+          "passing": 12,
+          "discarded": 2
+        },
+        {
+          "file": "backend/tests/test_migrations.py",
+          "line": 63,
+          "name": "test_already_upgraded_not_null_layout_keeps_points",
+          "property": "菜品编号曾非空的中间版本升级后不丢预测点",
+          "passing": 6,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_optimization.py",
+          "line": 74,
+          "name": "test_stall_quota_removes_lowest_eligible_first",
+          "property": "每个档口从允许汰换的最低分菜品开始消耗名额",
+          "passing": 32,
+          "discarded": 3
+        },
+        {
+          "file": "backend/tests/test_portfolio.py",
+          "line": 45,
+          "name": "test_equal_revenues_use_exact_cumulative_boundaries_and_deterministic_ties",
+          "property": "等营收时保持固定次序，70% 和 90% 累计边界按整数分比较",
+          "passing": 100,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_portfolio.py",
+          "line": 94,
+          "name": "test_slow_moving_rule_uses_the_last_seven_days_and_a_strict_threshold",
+          "property": "滞销要求最后七天每天严格低于阈值，窗口外压线、窗口内压线和不足七天分别处理",
+          "passing": 100,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_properties.py",
+          "line": 42,
+          "name": "test_training_cutoff_and_independent_runs",
+          "property": "改动留出期销量或浪费不影响训练预测，重复运行独立入库",
+          "passing": 16,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_properties.py",
+          "line": 80,
+          "name": "test_read_only_tools_cannot_persist",
+          "property": "没有写权限的角色不能通过工具写入",
+          "passing": 100,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_properties.py",
+          "line": 91,
+          "name": "test_empty_forecast_lookup_is_read_only",
+          "property": "未指定菜品时只查最近回测，无记录时也不新增运行",
+          "passing": 66,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_properties.py",
+          "line": 104,
+          "name": "test_signing_key_boundary",
+          "property": "签名密钥按去空白后的 UTF-8 字节数检查下限",
+          "passing": 100,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_properties.py",
+          "line": 115,
+          "name": "test_startup_seeds_only_empty_opted_in_database",
+          "property": "只有显式开启且用户表为空时才播种，重复启动保留账号",
+          "passing": 14,
+          "discarded": 1
+        },
+        {
+          "file": "backend/tests/test_properties.py",
+          "line": 141,
+          "name": "test_csv_row_conservation_and_header_normalization",
+          "property": "CSV 合法行与错误行守恒，表头空白规范化，错误示例不超过 20 条",
+          "passing": 30,
+          "discarded": 12
+        },
+        {
+          "file": "backend/tests/test_properties.py",
+          "line": 159,
+          "name": "test_menu_order_quota_and_weight_scale",
+          "property": "行顺序和权重同比缩放不改变结果，保底菜和档口下限受保护",
+          "passing": 40,
+          "discarded": 3
+        },
+        {
+          "file": "backend/tests/test_properties.py",
+          "line": 174,
+          "name": "test_invalid_weight_vectors_are_rejected",
+          "property": "拒绝全零、负数和非有限权重",
+          "passing": 4,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_properties.py",
+          "line": 181,
+          "name": "test_dashboard_conservation_and_date_boundaries",
+          "property": "订单数、营收、趋势、餐段与热力图对账，覆盖无明细订单",
+          "passing": 24,
+          "discarded": 6
+        },
+        {
+          "file": "backend/tests/test_properties.py",
+          "line": 210,
+          "name": "test_partial_nutrition_counts_only_known_servings",
+          "property": "每项营养素只按有该项数值的销售份数加权",
+          "passing": 10,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_sales_rollup.py",
+          "line": 77,
+          "name": "test_rollups_match_independent_sql_through_edits_and_rollback",
+          "property": "跨日编辑、提交及回滚后，销售汇总与独立原始 SQL 一致",
+          "passing": 30,
+          "discarded": 4
+        },
+        {
+          "file": "backend/tests/test_sales_rollup.py",
+          "line": 123,
+          "name": "test_replace_conflict_invalidates_displaced_day_and_repairs_old_databases",
+          "property": "替换冲突隐式删除会使旧日期失效，迁移可修复存量汇总",
+          "passing": 12,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_suggestions_api.py",
+          "line": 110,
+          "name": "test_status_sequence_matches_model",
+          "property": "审批、驳回、执行、评估遵循状态机，非法迁移不增加事件",
+          "passing": 18,
+          "discarded": 1
+        },
+        {
+          "file": "backend/tests/test_suggestions_api.py",
+          "line": 138,
+          "name": "test_competing_reviews_claim_only_one_transition",
+          "property": "2 至 6 个同意或驳回请求同时竞争，只有一个成功且最终状态与胜出事件一致",
+          "passing": 12,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_suggestions_api.py",
+          "line": 152,
+          "name": "test_concurrent_review_never_splits_header_and_events",
+          "property": "并发审批时工单头部和最后一条事件保持一致",
+          "passing": 8,
+          "discarded": 0
+        },
+        {
+          "file": "backend/tests/test_suggestions_api.py",
+          "line": 197,
+          "name": "test_evaluation_without_two_complete_windows_rolls_back",
+          "property": "超出日历边界无法组成两个窗口时，评估回滚且之后可重试",
+          "passing": 12,
+          "discarded": 0
+        }
+      ]
+    }
+  },
+  "frontend": {
+    "tests": [
+      "跨页按全量排序，末页数目、同值次序和取消排序均稳定",
+      "降低浪费与提高毛利应显示同一改善方向",
+      "零基线显示缺省值，有效基线保留改进方向",
+      "菜品散点提示在画布中显示原名",
+      "日期查询在所有三请求返回顺序和成败组合下只接受最后一次选择",
+      "离开页面后晚到响应不能覆盖其他页面已确认的日期",
+      "首屏预取失败不重复请求，显式重试按最新营业日加载",
+      "仅配对的合法令牌与用户缓存能恢复，损坏记录只清除登录态",
+      "任意字节边界、换行约定和末尾空行都还原相同的助手事件",
+      "无终止事件、无答复、损坏事件和回调异常均不能伪装为成功",
+      "请求以任意顺序完成时只有最后一次选择可以更新页面"
+    ],
+    "passed": 11,
+    "build": {
+      "command": "npm run build",
+      "typecheck": "vue-tsc --noEmit",
+      "vite": "8.3.8",
+      "transformed_modules": 2296
+    }
+  },
+  "acceptance": {
+    "command": "python -X utf8 scripts/benchmark_workflows.py --acceptance --screenshots ../.run/acceptance-ui",
+    "days": 180,
+    "seed": 42,
+    "end_date": "2026-11-06",
+    "orders": 259949,
+    "order_items": 416035,
+    "business_checks": 54,
+    "edge_checks": 49,
+    "stages": [
+      {
+        "id": "M1",
+        "passed": [
+          "20 张业务表齐全（[]）",
+          "2 食堂 8 档口 120 菜品（{'canteen': 2, 'stall': 8, 'dish': 120, 'orders': 259949, 'order_item': 416035, 'review': 21091, 'waste_record': 21600}）",
+          "订单规模约 25 万（orders=259949）",
+          "明细不少于订单",
+          "评价与浪费记录非空（review=21091 waste=21600）",
+          "管理员登录拿 JWT",
+          "错误密码拒绝且 msg 明确",
+          "无 token 拒绝",
+          "带 token 取当前用户",
+          "健康检查"
+        ],
+        "skipped": []
+      },
+      {
+        "id": "M2",
+        "passed": [
+          "看板营收与 raw SQL 一致（区间 2026-10-08～2026-11-06，营收 1424218.0）",
+          "看板订单数一致",
+          "看板毛利率一致",
+          "看板浪费率一致",
+          "趋势合计等于看板",
+          "档口排行第一与 raw SQL 一致",
+          "四象限 120 菜品全量判定正确",
+          "滞销预警集合与独立计算一致（预警 5 个）",
+          "浪费总量一致",
+          "浪费预警阈值正确（预警 18 个）",
+          "整体浪费率落在 3%～20% 合理区间（rate=0.1147）",
+          "浪费预警有区分度（1～60 个）",
+          "演示数据存在滞销预警",
+          "评价数一致",
+          "营养加权销量一致",
+          "非法区间拒绝且 msg 明确",
+          "不存在菜品 404 且 msg 明确"
+        ],
+        "skipped": []
+      },
+      {
+        "id": "M3",
+        "passed": [
+          "Holt-Winters 参与对比的序列数 > 0（pairs=350，回退 10 个）",
+          "同子集 MAE 优于季节朴素基线（HW 3.024 < naive 3.622）",
+          "同子集 MAPE 优于季节朴素基线（HW 0.4847 < naive 0.5762）",
+          "备餐节约测算为正（预计日节约 15.8 份）",
+          "结果序列 = 全部菜品 × 3 时段（360 条）",
+          "每条序列 14 天且含上下界与实际值（5040 个点）",
+          "单菜品回测指标可复现",
+          "预测序列逐点一致",
+          "优化结果固定输入可复现",
+          "动作计数合计 120（{'保留': 72, '推广': 24, '汰换': 24}）",
+          "保底菜品不被汰换",
+          "默认权重下三类动作均出现（{'保留': 72, '推广': 24, '汰换': 24}）",
+          "viewer 无法发起预测",
+          "horizon 越界拒绝且 msg 明确",
+          "不存在优化运行 404"
+        ],
+        "skipped": []
+      },
+      {
+        "id": "M4",
+        "passed": [
+          "规则对话产生工具调用与答复",
+          "答复数字来自工具结果",
+          "工具调用已审计（含耗时与状态）",
+          "智能体仅创建草稿建议",
+          "人工审批后生效",
+          "执行登记",
+          "评估闭环且效果落库（effect_count=6）",
+          "状态迁移事件完整（5 条事件）",
+          "周报生成且含核心指标",
+          "周报可检索",
+          "viewer 无法创建工单",
+          "会话归属隔离"
+        ],
+        "skipped": [
+          "默认仅验证规则模式。配置模型并显式传入 --live-llm 才会请求外部服务。"
+        ]
+      }
+    ],
+    "ui": {
+      "id": "Edge",
+      "passed": [
+        "路由守卫拦截未登录",
+        "损坏的登录缓存自动清理并返回登录页",
+        "未认证时不发起经营数据请求",
+        "错误登录提示明确（用户名或密码错误）",
+        "大屏四张图表渲染",
+        "首次导航只请求一次看板汇总",
+        "页面营收与 API 一致（¥1,424,218 vs ¥1,424,218）",
+        "桌面经营大屏四图完整可见（[{\"bottom\":532.296875,\"width\":659,\"rendered\":true},{\"bottom\":532.296875,\"width\":457,\"rendered\":true},{\"bottom\":842.296875,\"width\":457,\"rendered\":true},{\"bottom\":842.296875,\"width\":659,\"rendered\":true}]）",
+        "手机大屏不横向溢出且保留所有指标",
+        "手机导航可进入菜品分析",
+        "重新进入看板失败时不会展示前次缓存",
+        "重试只补发一次请求且恢复原有指标",
+        "组合分析表格渲染（每页 10 行）",
+        "销量排序覆盖全部菜品",
+        "单品分析抽屉打开",
+        "浪费分析标签页图表渲染（3 张 canvas）",
+        "评价分析标签页图表渲染（3 张 canvas）",
+        "营养结构标签页图表渲染（1 张 canvas）",
+        "预测页误差对比与历史渲染（5 条历史）",
+        "手机页面宽度正常 · 预测备餐",
+        "优化页打分结果渲染",
+        "手机页面宽度正常 · 菜单优化",
+        "智能助手历史与工具卡片渲染",
+        "键盘可展开工具参数和结果摘要",
+        "真实 SSE 返回工具结果、营收和客单价",
+        "手机页面宽度正常 · 智能助手",
+        "先选中的会话晚到时不覆盖新会话",
+        "收到终止事件前已展示工具和内容",
+        "断流后结束等待并提示核对历史",
+        "助手仅新增一份待审批草稿并关联优化运行",
+        "工单看板分列渲染",
+        "工单可追溯至优化依据和原始内容",
+        "采纳后状态正确",
+        "执行登记后状态正确",
+        "效果评估并闭环后状态正确",
+        "工单在页面和数据库均已闭环，五条事件与效果指标一致（6 项指标）",
+        "手机页面宽度正常 · 建议工单",
+        "拒绝保存后长标题仍可编辑",
+        "报告中心生成与渲染",
+        "手机页面宽度正常 · 报告中心",
+        "导出文件与当前周报正文逐字一致",
+        "周报保留正文并净化 24 种格式组合",
+        "数据管理页渲染",
+        "手机页面宽度正常 · 数据管理",
+        "取消重建不触发写请求",
+        "生成期间锁定参数和其他写入（7 种失败）",
+        "重建响应丢失时提示核对，不重试并取消重建选项（7 种失败）",
+        "退出登录回登录页",
+        "浏览器无未捕获异常"
+      ],
+      "skipped": []
+    }
+  },
+  "docker": {
+    "command": "python -X utf8 backend/scripts/verify_compose.py",
+    "nginx_test": true,
+    "passed": [
+      "默认端口仅绑定回环地址，验收使用随机项目、临时卷、临时端口和离线配置",
+      "SPA 路由、Nginx 代理、健康检查与登录",
+      "新卷生成 77647 单并加载经营看板",
+      "超过 1 MiB 的 CSV 成功导入，5 MiB 加 1 字节由应用拒绝",
+      "回测、规则 SSE、两条工具审计、唯一草稿、周报",
+      "带回测历史重建后看板与新来源更新，原回测详情和归档周报保持不变",
+      "后端重启后原令牌与周报仍可用"
+    ],
+    "temporary_volume_removed": true,
+    "temporary_network_removed": true
+  },
+  "quality": {
+    "ruff": "passed",
+    "pip_check": "No broken requirements found.",
+    "git_diff_check": "passed",
+    "local_secret_scan": {
+      "configured_values": 2,
+      "matches": 0,
+      "scope": "当前项目文本。只比较符合长度的两项私密配置和特定长字面量。"
+    },
+    "windows_instance_marker": {
+      "concurrent_read_cycles": 25,
+      "failed": 0
+    },
+    "sqlite_wal_backup": "ok",
+    "duplication": {
+      "method": "backend/scripts/audit_duplication.py 对应用、测试、脚本及前端源码去除空行和独立注释，连续五行相同算重复。首次出现的行不计重复，重叠的后续副本行只计一次。",
+      "before": {
+        "lines": 7154,
+        "duplicates": 214
+      },
+      "after": {
+        "lines": 11388,
+        "duplicates": 81
+      },
+      "reduction_percent": 62.15
+    },
+    "markers": {
+      "scope": "Python、TypeScript、Vue 和 MJS 中的 TODO、FIXME、HACK、NotImplementedError",
+      "matches": 0
+    }
+  },
+  "password_check": {
+    "method": "以 hash_password 为合成输入生成一次摘要。只测五次成功的 verify_password，不计摘要创建、HTTP 或 SQL。",
+    "samples_ms": [
+      199.02,
+      201.11,
+      200.1,
+      198.14,
+      209.97
+    ],
+    "median_ms": 200.1
+  },
+  "dependencies": {
+    "scope": "2026-12-20 官方元数据快照。公告不覆盖宿主机、基础镜像系统包或未披露问题。新版列表不代表依赖整体兼容。",
+    "python": {
+      "method": "对虚拟环境发行包逐一读取 https://pypi.org/pypi/{name}/{version}/json 中未撤回的 vulnerabilities 与 info.yanked，另按项目 JSON 的 info.version 比较新版。",
+      "packages_checked": 51,
+      "lookup_errors": 0,
+      "active_advisories": 0,
+      "yanked": 0,
+      "installed": {
+        "alembic": "1.20.1",
+        "annotated-doc": "0.0.5",
+        "annotated-types": "0.8.0",
+        "anyio": "4.16.0",
+        "bcrypt": "5.0.0",
+        "certifi": "2026.10.23",
+        "click": "8.5.1",
+        "colorama": "0.4.6",
+        "fastapi": "0.162.2",
+        "formulaic": "1.2.2",
+        "h11": "0.16.0",
+        "httpcore": "1.0.9",
+        "httpcore2": "2.18.1",
+        "httpx": "0.28.1",
+        "httpx2": "2.18.1",
+        "hypothesis": "6.172.0",
+        "idna": "3.20",
+        "iniconfig": "2.3.1",
+        "interface_meta": "2.0.1",
+        "Mako": "1.4.3",
+        "MarkupSafe": "3.0.4",
+        "narwhals": "2.28.0",
+        "numpy": "2.5.4",
+        "opentelemetry-api": "1.45.2",
+        "packaging": "26.3",
+        "pandas": "3.1.1",
+        "patsy": "1.0.3",
+        "pip": "26.3.1",
+        "pluggy": "1.7.0",
+        "pydantic": "2.14.3",
+        "pydantic_core": "2.50.4",
+        "pydantic-settings": "2.16.2",
+        "Pygments": "2.21.0",
+        "PyJWT": "2.15.1",
+        "pytest": "9.2.0",
+        "python-dateutil": "4.0.0",
+        "python-dotenv": "1.2.4",
+        "python-multipart": "0.0.33",
+        "PyYAML": "6.0.3",
+        "ruff": "0.17.4",
+        "scipy": "1.18.1",
+        "sortedcontainers": "2.4.0",
+        "SQLAlchemy": "2.1.8",
+        "starlette": "1.10.0",
+        "statsmodels": "0.15.0",
+        "truststore": "0.10.5",
+        "typing_extensions": "4.16.0",
+        "typing-inspection": "0.4.5",
+        "tzdata": "2026.6",
+        "uvicorn": "0.54.0",
+        "wrapt": "2.5.2"
+      },
+      "newer": {
+        "annotated-doc": "0.0.7",
+        "bcrypt": "5.1.0",
+        "certifi": "2026.11.20",
+        "fastapi": "0.168.3",
+        "httpx": "0.29.0",
+        "hypothesis": "6.177.1",
+        "idna": "3.22",
+        "narwhals": "2.31.0",
+        "numpy": "2.5.5",
+        "opentelemetry-api": "1.46.2",
+        "packaging": "26.4",
+        "pandas": "3.1.2",
+        "pydantic": "2.14.4",
+        "pydantic-settings": "2.16.4",
+        "pydantic_core": "2.50.5",
+        "python-multipart": "0.0.37",
+        "PyYAML": "6.0.5",
+        "ruff": "0.17.8",
+        "SQLAlchemy": "2.1.10",
+        "starlette": "1.11.2",
+        "uvicorn": "0.58.0"
+      }
+    },
+    "frontend": {
+      "method": "npm audit --json、npm outdated --json，使用 https://registry.npmjs.org 。直接依赖版本经 npm ls --depth=0 --json 核实。",
+      "audit_total": 182,
+      "audit_findings": 0,
+      "installed": {
+        "@element-plus/icons-vue": "2.3.2",
+        "axios": "1.21.0",
+        "dompurify": "3.5.1",
+        "echarts": "6.1.0",
+        "element-plus": "2.14.8",
+        "marked": "18.1.3",
+        "pinia": "4.1.0",
+        "vue": "3.5.45",
+        "vue-router": "5.4.0",
+        "@vitejs/plugin-vue": "6.0.10",
+        "playwright-core": "1.65.0",
+        "typescript": "6.0.3",
+        "vite": "8.3.8",
+        "vue-tsc": "3.3.14"
+      },
+      "newer": {
+        "@vitejs/plugin-vue": "6.1.2",
+        "axios": "1.22.0",
+        "element-plus": "2.14.10",
+        "marked": "18.4.2",
+        "pinia": "4.1.1",
+        "playwright-core": "1.66.1",
+        "typescript": "7.1.2",
+        "vite": "8.4.4",
+        "vue": "3.5.48",
+        "vue-router": "5.7.6",
+        "vue-tsc": "3.4.3"
+      },
+      "upgrade": {
+        "name": "vite",
+        "previous": "8.3.6",
+        "installed": "8.3.8",
+        "advisory": "https://github.com/advisories/GHSA-p4f5-76q4-ffq7",
+        "affected_on_8_3": ">=8.3.0 <8.3.7"
+      }
+    }
+  },
+  "surface": {
+    "routes": {
+      "agent": 4,
+      "analysis": 5,
+      "auth": 2,
+      "dashboard": 5,
+      "data": 3,
+      "dishes": 3,
+      "forecast": 3,
+      "health": 1,
+      "optimization": 3,
+      "reports": 3,
+      "suggestions": 6
+    },
+    "http_operations": 38,
+    "orm_tables": [
+      "agent_session",
+      "agent_message",
+      "tool_call_log",
+      "forecast_run",
+      "forecast_result",
+      "optimization_run",
+      "canteen",
+      "stall",
+      "dish",
+      "orders",
+      "order_item",
+      "review",
+      "waste_record",
+      "suggestion",
+      "suggestion_event",
+      "suggestion_effect",
+      "dataset_origin",
+      "report",
+      "operation_log",
+      "user"
+    ],
+    "tools": [
+      "query_metrics",
+      "analyze_portfolio",
+      "forecast_demand",
+      "optimize_menu",
+      "analyze_reviews",
+      "detect_waste",
+      "create_suggestion",
+      "generate_report"
+    ]
+  },
+  "supplemental": {
+    "date": "2026-12-21",
+    "scope": "复测 Python 中所有带 @given 的属性。各次输入可能有重复，不能把累计样本当作独立业务用例或完整形式证明。",
+    "command_template": "python -X utf8 -m pytest -q <69 个属性的 pytest 节点> --hypothesis-seed=<seed> --hypothesis-show-statistics --tb=short -W error::sqlalchemy.exc.SAWarning",
+    "seeds": [
+      {
+        "seed": 7,
+        "passed": 69,
+        "generated_passing": 1636,
+        "failing": 0,
+        "discarded": 63,
+        "seconds": 83.98
+      },
+      {
+        "seed": 20261220,
+        "passed": 69,
+        "generated_passing": 1636,
+        "failing": 0,
+        "discarded": 47,
+        "seconds": 85.17
+      }
+    ],
+    "docker": {
+      "command": "python -X utf8 backend/scripts/verify_compose.py",
+      "engine": "29.10.1",
+      "compose": "5.8.1",
+      "nginx_config_passed": true,
+      "passed": [
+        "默认端口仅绑定回环地址，验收使用随机项目、临时卷、临时端口和离线配置",
+        "静态资源编码协商与逐字节核对，全站 54 个 JS/CSS 响应体 1891721 → 576722 字节，其中入口 4 个 610851 → 140979 字节",
+        "SPA 路由、Nginx 代理、健康检查与登录",
+        "新卷生成 77647 单并加载经营看板",
+        "超过 1 MiB 的 CSV 成功导入，5 MiB 加 1 字节由应用拒绝",
+        "回测、规则 SSE、两条工具审计、唯一草稿、周报",
+        "带回测历史重建后看板与新来源更新，原回测详情和归档周报保持不变",
+        "后端重启后原令牌与周报仍可用"
+      ],
+      "temporary_containers_removed": 2,
+      "temporary_build_images_removed": 2,
+      "temporary_volume_removed": true,
+      "temporary_network_removed": true,
+      "prebuilt_images_preserved": true,
+      "compression": {
+        "scope": "2026-12-21 隔离构建后经 Nginx 请求所有 JS、CSS。分别发送 identity、gzip 和 gzip;q=0, identity。每个响应都检查状态码、内容类型、Vary、不可变缓存和解压后字节一致性。统计 HTTP 响应体，不含资源头。入口仅为 index.html 直接声明的资源，不代表完整看板，不与页面耗时相加。",
+        "all_assets": {
+          "files": 54,
+          "identity_bytes": 1891721,
+          "gzip_bytes": 576722,
+          "reduction_percent": 69.51
+        },
+        "html_entry": {
+          "files": 4,
+          "identity_bytes": 610851,
+          "gzip_bytes": 140979,
+          "reduction_percent": 76.92
+        }
+      }
+    },
+    "acceptance": {
+      "date": "2026-12-21",
+      "scope": "以主记录相同命令和种子重跑 180 天 M1–M4 和 Edge，10、17、15、12、49 项均通过。规则模式，未调用外部模型。主记录列出本次 UI 各项名称。",
+      "business_checks": 54,
+      "edge_checks": 49,
+      "intercepted_generation_attempts": 7,
+      "failure_modes": [
+        "failed",
+        "timedout",
+        "connectionreset",
+        500,
+        502,
+        503,
+        504
+      ],
+      "results": "七次请求均被浏览器测试拦截。生成期间不能修改数值、开关或启动其他写入。确认后每例恰好提交一次，参数与填写值一致。页面提示待确认并关闭重建开关。取消确认不发送请求。",
+      "harness_note": "最初测试脚本按 Tab 进入日期框，日期弹层挡住按钮。定位到指针拦截后改为数值框失焦，逐项检查以及 180 天完整重跑均通过。"
+    },
+    "quality": {
+      "date": "2026-12-21",
+      "ruff": "passed",
+      "node_tests": 11,
+      "development_tool_tests": 14,
+      "duplication": {
+        "lines": 11388,
+        "duplicates": 81
+      },
+      "secret_scan": {
+        "configured_values": 2,
+        "matches": 0
+      }
+    },
+    "previous_seed_42": {
+      "date": "2026-12-20",
+      "passed": 172,
+      "seconds": 126.66,
+      "properties": 69,
+      "generated_passing": 1636,
+      "invalid_discarded": 49
+    }
+  }
+}

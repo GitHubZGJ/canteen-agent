@@ -26,10 +26,11 @@ class ForecastResult(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     run_id: Mapped[int] = mapped_column(ForeignKey("forecast_run.id"), index=True)
-    dish_id: Mapped[int] = mapped_column(ForeignKey("dish.id"), index=True)
+    dish_id: Mapped[int | None] = mapped_column(ForeignKey("dish.id"), index=True)
     date: Mapped[date] = mapped_column(Date)
     slot: Mapped[str] = mapped_column(String(16))  # breakfast / lunch / dinner
     predicted_qty: Mapped[float] = mapped_column(Float)
+    actual_qty: Mapped[int | None] = mapped_column(nullable=True)  # 旧运行未保存实际量
     lower: Mapped[float] = mapped_column(Float)
     upper: Mapped[float] = mapped_column(Float)
 

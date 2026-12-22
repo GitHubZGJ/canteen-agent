@@ -1,5 +1,7 @@
 """四象限、ABC、滞销的手算夹具验证。"""
 import pandas as pd
+from hypothesis import example, given
+from hypothesis import strategies as st
 
 from app.analytics.portfolio import add_abc, add_quadrant, find_slow_movers
 
@@ -38,6 +40,18 @@ def test_abc_zero_revenue():
     assert (add_abc(df)["abc"] == "C").all()
 
 
+@given(groups=st.integers(1, 12), cents=st.integers(1, 50000), shift=st.integers(0, 119))
+@example(groups=3, cents=13, shift=0)
+def test_equal_revenues_use_exact_cumulative_boundaries_and_deterministic_ties(groups, cents, shift):
+    size = 10 * groups
+    ids = [(i + shift) % size for i in range(size)]
+    frame = pd.DataFrame({"dish_id": ids, "revenue": [cents / 100] * size})
+    result = add_abc(frame)
+    assert result["dish_id"].tolist() == list(range(size))
+    assert result["abc"].tolist() == ["A"] * (7 * groups) + ["B"] * (2 * groups) + ["C"] * groups
+    assert frame.columns.tolist() == ["dish_id", "revenue"]
+
+
 def test_slow_mover_needs_full_7_days():
     dates = pd.date_range("2026-11-01", periods=7).date
     # 档口均值每天 100，阈值 20；菜品 1 连续 7 天卖 10 → 滞销
@@ -72,3 +86,16 @@ def test_reviews_summary():
     # (400*2+700)/3 = 500
     assert w["avg_calories"] == 500.0
     assert w["sold_qty"] == 3
+
+
+@given(days=st.integers(1, 21), threshold=st.integers(1, 1000), position=st.integers(0, 20))
+@example(days=7, threshold=20, position=0)
+@example(days=8, threshold=20, position=0)
+def test_slow_moving_rule_uses_the_last_seven_days_and_a_strict_threshold(days, threshold, position):
+    # 一道菜始终低于线，一道菜仅有一天恰好压线。窗口之外的压线不能影响今天。
+    at = position % days
+    dates = pd.date_range("2026-01-01", periods=days)
+    sales = pd.DataFrame(threshold - 1, index=[1, 2], columns=dates)
+    sales.iloc[1, at] = threshold
+    found = find_slow_movers(sales, pd.Series(5 * threshold, index=dates))
+    assert found == ([] if days < 7 else [1, 2] if at < days - 7 else [1])

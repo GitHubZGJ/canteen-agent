@@ -1,30 +1,31 @@
 """应用入口：组装异常处理、路由自动发现、启动迁移与播种。"""
 from contextlib import asynccontextmanager
 
-from alembic.config import Config
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from alembic import command
 from app.api import include_routers
-from app.core.config import BACKEND_DIR, PROJECT_ROOT
+from app.core import database
+from app.core.config import PROJECT_ROOT, settings
 from app.core.database import SessionLocal
 from app.core.exceptions import register_exception_handlers
+from app.core.migrations import upgrade_database
 from app.services.seed import seed_default_users
 
 
 def run_migrations() -> None:
     """启动时执行 alembic upgrade head，保证克隆即跑。"""
     (PROJECT_ROOT / "data").mkdir(exist_ok=True)
-    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
-    command.upgrade(cfg, "head")
+    upgrade_database(database.engine)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    settings.validate_signing_key()
     run_migrations()
-    with SessionLocal() as db:
-        seed_default_users(db)
+    if settings.seed_demo_users:
+        with SessionLocal() as db:
+            seed_default_users(db)
     yield
 
 

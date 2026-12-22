@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { useHistory } from '../useHistory'
+import { useDishOptions } from '../useDishOptions'
+import {
+  ElButton, ElCard, ElCol, ElMessage, ElOption, ElRow, ElSelect, ElSlider, ElTable,
+  ElTableColumn, ElTag,
+} from 'element-plus'
+import DishOptions from '../components/DishOptions.vue'
+import { computed, reactive, ref } from 'vue'
 import {
   createOptimizationRun,
-  fetchDishOptions,
   fetchOptimizationDetail,
   fetchOptimizationRuns,
 } from '../api/runs'
-import type { DishOption, OptimizationRunListItem, OptimizationRunResult } from '../api/types'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -17,13 +21,12 @@ const DEFAULT_WEIGHTS = { margin: 0.4, satisfaction: 0.3, nutrition: 0.15, waste
 const weights = reactive({ ...DEFAULT_WEIGHTS })
 const protectedIds = ref<number[]>([])
 const periodDays = ref(30)
-const running = ref(false)
-const result = ref<OptimizationRunResult | null>(null)
-const history = ref<OptimizationRunListItem[]>([])
-const dishOptions = ref<DishOption[]>([])
+const { rows: history, detail: result, saving: running, open: openRun, save } =
+  useHistory(fetchOptimizationRuns, fetchOptimizationDetail)
+const dishOptions = useDishOptions()
 const actionFilter = ref('全部')
 
-const ACTION_TYPES: Record<string, string> = {
+const ACTION_TYPES: Record<string, 'success' | 'info' | 'danger'> = {
   推广: 'success',
   保留: 'info',
   汰换: 'danger',
@@ -38,37 +41,15 @@ function resetWeights() {
   Object.assign(weights, DEFAULT_WEIGHTS)
 }
 
-async function loadHistory() {
-  history.value = await fetchOptimizationRuns()
-}
-
 async function runNow() {
-  running.value = true
-  try {
-    const r = await createOptimizationRun({
-      weights: { ...weights },
-      protected: protectedIds.value,
-      period_days: periodDays.value,
-    })
-    result.value = r
-    await loadHistory()
-    ElMessage.success('优化完成')
-  } catch {
-    // 错误提示由 http 拦截器统一处理
-  } finally {
-    running.value = false
-  }
+  const ok = await save(() => createOptimizationRun({
+    weights: { ...weights },
+    protected: protectedIds.value,
+    period_days: periodDays.value,
+  }))
+  if (ok) ElMessage.success('优化完成')
 }
 
-async function openRun(row: OptimizationRunListItem) {
-  result.value = await fetchOptimizationDetail(row.id)
-}
-
-onMounted(async () => {
-  dishOptions.value = await fetchDishOptions()
-  await loadHistory()
-  if (history.value.length) result.value = await fetchOptimizationDetail(history.value[0].id)
-})
 
 const pct = (v: number) => `${(v * 100).toFixed(0)}%`
 </script>
@@ -104,12 +85,7 @@ const pct = (v: number) => `${(v * 100).toFixed(0)}%`
           placeholder="保底菜品（不会被汰换）"
           style="width: 320px"
         >
-          <el-option
-            v-for="d in dishOptions"
-            :key="d.id"
-            :label="`${d.name}（${d.stall_name}）`"
-            :value="d.id"
-          />
+          <DishOptions :dishes="dishOptions" />
         </el-select>
         <el-select v-model="periodDays" style="width: 130px">
           <el-option v-for="p in [30, 60, 90]" :key="p" :label="`近 ${p} 天`" :value="p" />
@@ -208,19 +184,6 @@ const pct = (v: number) => `${(v * 100).toFixed(0)}%`
 </template>
 
 <style scoped>
-.kpi-label {
-  color: #909399;
-  font-size: 13px;
-}
-.kpi-value {
-  font-size: 22px;
-  font-weight: 600;
-  margin-top: 6px;
-}
-.card-title {
-  font-weight: 600;
-  margin-bottom: 8px;
-}
 .weight-label {
   color: #606266;
   font-size: 13px;

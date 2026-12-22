@@ -4,13 +4,15 @@ from app.models.analysis import ForecastResult, ForecastRun, OptimizationRun
 from app.models.canteen import Canteen, Dish, Stall
 from app.models.order import Order, OrderItem, Review, WasteRecord
 from app.models.suggestion import Suggestion, SuggestionEffect, SuggestionEvent
-from app.models.system import OperationLog, Report
+from app.models.system import DatasetEpoch, DatasetOrigin, OperationLog, Report
 from app.models.user import User
 
 __all__ = [
     "AgentMessage",
     "AgentSession",
     "Canteen",
+    "DatasetEpoch",
+    "DatasetOrigin",
     "Dish",
     "ForecastResult",
     "ForecastRun",

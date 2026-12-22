@@ -1,31 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import {
-  createAgentSession,
-  fetchAgentMessages,
-  fetchAgentSessions,
-  streamAgentMessage,
-} from '../api/agent'
-import type { AgentEvent, AgentSessionInfo, ToolCallInfo } from '../api/types'
+import { ElButton, ElCard, ElEmpty, ElInput, ElTag } from 'element-plus'
+import { computed } from 'vue'
 import { useAuthStore } from '../stores/auth'
+import { useConversation } from '../useConversation'
+import ToolTrace from '../components/ToolTrace.vue'
 
 const auth = useAuthStore()
-
-interface UiMessage {
-  role: 'user' | 'assistant'
-  content: string
-  toolCalls: ToolCallInfo[]
-  streaming?: boolean
-  fallback?: string
-}
-
-const sessions = ref<AgentSessionInfo[]>([])
-const current = ref<AgentSessionInfo | null>(null)
-const messages = ref<UiMessage[]>([])
-const input = ref('')
-const sending = ref(false)
-const chatBox = ref<HTMLDivElement>()
+const { sessions, current, messages, input, sending, loading, creating, bindChatBox,
+  openSession, newSession, send } = useConversation()
 
 const modeLabel = computed(() => {
   if (!current.value) return ''
@@ -37,121 +19,45 @@ const examples = [
   '分析菜品结构，有哪些滞销菜',
   '评价和浪费情况怎么样',
   '帮我创建建议',
-  '生成上周经营周报',
+  '生成最近 7 天的经营周报',
 ]
-
-async function loadSessions() {
-  sessions.value = await fetchAgentSessions()
-}
-
-async function openSession(session: AgentSessionInfo) {
-  if (sending.value) return
-  current.value = session
-  const data = await fetchAgentMessages(session.id)
-  messages.value = data.messages
-    .filter((m) => m.role !== 'tool')
-    .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content, toolCalls: m.tool_calls || [] }))
-  scrollDown()
-}
-
-async function newSession() {
-  const session = await createAgentSession({ mode: 'auto' })
-  await loadSessions()
-  await openSession(session)
-}
-
-async function send() {
-  const text = input.value.trim()
-  if (!text || !current.value || sending.value) return
-  input.value = ''
-  sending.value = true
-  messages.value.push({ role: 'user', content: text, toolCalls: [] })
-  const assistant: UiMessage = { role: 'assistant', content: '', toolCalls: [], streaming: true }
-  messages.value.push(assistant)
-  scrollDown()
-  try {
-    await streamAgentMessage(current.value.id, text, (event: AgentEvent) => {
-      if (event.type === 'mode') {
-        if (current.value) current.value.mode = event.mode
-      } else if (event.type === 'tool_call') {
-        assistant.toolCalls.push({
-          tool: event.tool, args: event.args, status: 'running', latency_ms: 0, summary: '',
-        })
-      } else if (event.type === 'tool_result') {
-        const target = [...assistant.toolCalls]
-          .reverse()
-          .find((t) => t.tool === event.tool && t.status === 'running')
-        if (target) {
-          target.status = event.status
-          target.latency_ms = event.latency_ms
-          target.summary = event.summary
-        }
-      } else if (event.type === 'message') {
-        assistant.content = event.content
-      } else if (event.type === 'fallback') {
-        assistant.fallback = event.reason
-      } else if (event.type === 'error') {
-        assistant.content = event.message
-      }
-      scrollDown()
-    })
-  } catch (err) {
-    ElMessage.error((err as Error).message)
-    assistant.content = assistant.content || '对话失败，请重试。'
-  } finally {
-    assistant.streaming = false
-    sending.value = false
-    scrollDown()
-  }
-}
-
-function scrollDown() {
-  nextTick(() => {
-    if (chatBox.value) chatBox.value.scrollTop = chatBox.value.scrollHeight
-  })
-}
 
 function useExample(text: string) {
   input.value = text
 }
-
-onMounted(async () => {
-  await loadSessions()
-  if (sessions.value.length) await openSession(sessions.value[0])
-})
 </script>
 
 <template>
-  <div style="display: flex; gap: 12px; height: calc(100vh - 120px)">
-    <el-card style="width: 240px; flex-shrink: 0" body-style="padding: 0">
+  <div class="agent-workspace">
+    <el-card class="session-list" body-style="padding: 0">
       <div style="padding: 12px">
-        <el-button type="primary" style="width: 100%" @click="newSession">新建会话</el-button>
+        <el-button type="primary" style="width: 100%" :disabled="sending || loading" :loading="creating" @click="newSession">新建会话</el-button>
       </div>
-      <div style="overflow-y: auto; max-height: calc(100vh - 220px)">
+      <div class="session-rows">
         <div
           v-for="s in sessions"
           :key="s.id"
-          :style="{
-            padding: '10px 12px',
-            cursor: 'pointer',
-            background: current?.id === s.id ? '#ecf5ff' : 'transparent',
-            borderLeft: current?.id === s.id ? '3px solid #409eff' : '3px solid transparent',
-          }"
+          class="history-entry"
+          role="button"
+          tabindex="0"
+          :aria-pressed="current?.id === s.id"
+          @keydown.enter.prevent="openSession(s)"
+          @keydown.space.prevent="openSession(s)"
           @click="openSession(s)"
         >
           <div style="font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
             {{ s.title }}
           </div>
-          <div style="font-size: 11px; color: #909399; margin-top: 2px">
+          <div style="font-size: 11px; color: var(--muted); margin-top: 2px">
             {{ s.mode === 'llm' ? '大模型' : '规则' }} · {{ s.created_at.slice(0, 16) }}
           </div>
         </div>
       </div>
     </el-card>
 
-    <el-card style="flex: 1; display: flex; flex-direction: column" body-style="padding: 0; display: flex; flex-direction: column; height: 100%">
+    <el-card class="conversation" body-style="padding: 0; display: flex; flex-direction: column; height: 100%; min-height: 0">
       <div style="padding: 10px 16px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center">
-        <span style="font-weight: 600">智能助手</span>
+        <span class="conversation-title">{{ current?.title || '智能助手' }}</span>
         <span>
           <el-tag v-if="auth.user?.role === 'viewer'" type="info" size="small" style="margin-right: 8px">
             只读角色：可查询，不能创建建议
@@ -160,11 +66,11 @@ onMounted(async () => {
         </span>
       </div>
 
-      <div ref="chatBox" style="flex: 1; overflow-y: auto; padding: 16px; background: #fafafa">
-        <el-empty v-if="!messages.length" description="向智能体提问，或用下方示例开始" />
+      <div :ref="bindChatBox" class="messages">
+        <el-empty v-if="!messages.length" :description="loading ? '正在加载会话' : current ? '向智能体提问，或用下方示例开始' : '请先新建会话'" />
         <div v-for="(m, idx) in messages" :key="idx" style="margin-bottom: 14px">
           <div v-if="m.role === 'user'" style="text-align: right">
-            <span style="display: inline-block; background: #409eff; color: #fff; padding: 8px 12px; border-radius: 8px; max-width: 70%; text-align: left">
+            <span style="display: inline-block; background: var(--accent); color: #fff; padding: 8px 12px; border-radius: 8px; max-width: 70%; text-align: left">
               {{ m.content }}
             </span>
           </div>
@@ -172,23 +78,7 @@ onMounted(async () => {
             <div v-if="m.fallback" style="margin-bottom: 6px">
               <el-tag type="warning" size="small">{{ m.fallback }}</el-tag>
             </div>
-            <div v-for="(t, ti) in m.toolCalls" :key="ti" class="tool-card" data-testid="agent-tool">
-              <div style="display: flex; justify-content: space-between; align-items: center">
-                <span>
-                  <el-tag :type="t.status === 'ok' ? 'success' : t.status === 'running' ? 'info' : 'danger'" size="small">
-                    {{ t.status === 'running' ? '调用中' : t.status === 'ok' ? '成功' : '失败' }}
-                  </el-tag>
-                  <span style="font-weight: 600; margin-left: 8px; font-size: 13px">{{ t.tool }}</span>
-                </span>
-                <span style="color: #909399; font-size: 12px">{{ t.latency_ms }} ms</span>
-              </div>
-              <div style="color: #909399; font-size: 12px; margin-top: 4px; word-break: break-all">
-                参数：{{ JSON.stringify(t.args) }}
-              </div>
-              <div v-if="t.summary" style="color: #606266; font-size: 12px; margin-top: 2px; word-break: break-all">
-                结果：{{ t.summary.slice(0, 160) }}{{ t.summary.length > 160 ? '…' : '' }}
-              </div>
-            </div>
+            <ToolTrace :calls="m.toolCalls" />
             <div
               v-if="m.content || m.streaming"
               data-testid="agent-answer"
@@ -201,12 +91,16 @@ onMounted(async () => {
       </div>
 
       <div style="border-top: 1px solid #eee; padding: 12px 16px">
-        <div style="margin-bottom: 8px; display: flex; gap: 6px; flex-wrap: wrap">
+        <div class="examples">
           <el-tag
             v-for="ex in examples"
             :key="ex"
             size="small"
             style="cursor: pointer"
+            role="button"
+            tabindex="0"
+            @keydown.enter.prevent="useExample(ex)"
+            @keydown.space.prevent="useExample(ex)"
             @click="useExample(ex)"
           >
             {{ ex }}
@@ -221,11 +115,11 @@ onMounted(async () => {
             placeholder="输入问题，如：最近经营情况怎么样？"
             @keyup.ctrl.enter="send"
           />
-          <el-button type="primary" :loading="sending" :disabled="!current" style="height: auto" @click="send">
+          <el-button type="primary" :loading="sending" :disabled="!current || loading || creating" style="height: auto" @click="send">
             发送
           </el-button>
         </div>
-        <div style="color: #c0c4cc; font-size: 11px; margin-top: 6px">
+        <div style="color: var(--muted); font-size: 12px; margin-top: 6px">
           Ctrl + Enter 发送。智能体只能创建建议草稿，审批与执行由人工完成。
         </div>
       </div>
@@ -234,12 +128,20 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.tool-card {
-  background: #fff;
-  border: 1px dashed #dcdfe6;
-  border-radius: 6px;
-  padding: 8px 10px;
-  margin-bottom: 8px;
-  max-width: 82%;
+.conversation-title { font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.agent-workspace { display: flex; gap: 12px; height: calc(100dvh - 105px); min-height: 440px; }
+.session-list { width: 240px; flex-shrink: 0; }
+.session-rows { max-height: calc(100dvh - 174px); overflow-y: auto; }
+.conversation { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.messages { flex: 1; overflow-y: auto; padding: 16px; background: #fafbfb; overflow-wrap: anywhere; }
+.examples { margin-bottom: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .agent-workspace { flex-direction: column; height: calc(100dvh - 80px); }
+  .session-list { width: auto; }
+  .session-list :deep(.el-card__body), .session-rows { display: flex; align-items: center; }
+  .session-rows, .examples { overflow-x: auto; flex-wrap: nowrap; }
+  .session-rows .history-entry { min-width: 158px; max-width: 190px; }
+  .examples .el-tag { flex: none; }
+  .messages { padding: 10px; }
 }
 </style>

@@ -6,6 +6,9 @@
 """
 
 
+MEAL_HOURS = {"breakfast": (7, 10), "lunch": (11, 14), "dinner": (17, 20)}
+
+
 def compute_kpis(revenue: float, order_count: int, cost_total: float,
                  prepared: int, wasted: int,
                  rating_sum: float, rating_count: int) -> dict:

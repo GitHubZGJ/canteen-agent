@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import {
+  ElDescriptions, ElDescriptionsItem, ElDrawer, ElTable, ElTableColumn,
+} from 'element-plus'
 import { computed, ref, watch } from 'vue'
 import type { EChartsOption } from 'echarts'
 import { fetchDishDetail } from '../api/analysis'
@@ -21,14 +24,21 @@ const detail = ref<DishDetail | null>(null)
 const loading = ref(false)
 
 watch(
-  () => [props.modelValue, props.dishId],
-  async ([open, id]) => {
+  () => [props.modelValue, props.dishId, props.start, props.end] as const,
+  async ([open, id, start, end], _, onCleanup) => {
+    let current = true
+    onCleanup(() => { current = false })
+    detail.value = null
+    loading.value = false
     if (open && id) {
       loading.value = true
       try {
-        detail.value = await fetchDishDetail(Number(id), { start: props.start, end: props.end })
+        const data = await fetchDishDetail(id, { start, end })
+        if (current) detail.value = data
+      } catch {
+        // 请求层提供错误信息。切换菜品失败时不展示上一道菜的数据。
       } finally {
-        loading.value = false
+        if (current) loading.value = false
       }
     }
   },

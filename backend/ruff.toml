@@ -1,3 +1,6 @@
 # FastAPI 惯例：Depends() 写在参数默认值是官方文档写法，豁免 B008
+# 兼容 backend 内自动发现配置，以及在仓库根目录显式指定 --config backend/ruff.toml。
+src = [".", "backend"]
+
 [lint]
 ignore = ["B008"]

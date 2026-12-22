@@ -1,24 +1,38 @@
+<script lang="ts">
+import { PieChart, ScatterChart } from 'echarts/charts'
+import { MarkLineComponent } from 'echarts/components'
+import { use } from 'echarts/core'
+
+use([PieChart, ScatterChart, MarkLineComponent])
+</script>
+
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import {
+  ElAlert, ElCard, ElCol, ElDatePicker, ElPagination, ElProgress, ElRow, ElTabPane, ElTable,
+  ElTableColumn, ElTabs, ElTag,
+} from 'element-plus'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { dishPage, dishTooltip, type DishSort } from '../analysisDisplay'
 import type { EChartsOption } from 'echarts'
-import { fetchNutrition, fetchPortfolio, fetchReviews, fetchWaste } from '../api/analysis'
-import type { DishStat, NutritionAnalysis, Portfolio, ReviewsAnalysis, WasteAnalysis } from '../api/types'
-import { useAppStore } from '../stores/app'
+import { fetchAnalysis } from '../api/analysis'
+import type { DishStat } from '../api/types'
+import { useRangeQuery } from '../useRangeQuery'
 import ChartPanel from '../components/ChartPanel.vue'
 import DishDrawer from '../components/DishDrawer.vue'
 
-const appStore = useAppStore()
-const tab = ref('portfolio')
-const range = ref<[string, string] | null>(
-  appStore.start ? [appStore.start, appStore.end] : null,
+const initialTab = useRoute().query.tab
+const tab = ref(initialTab === 'waste' || initialTab === 'reviews' ? initialTab : 'portfolio')
+const { data, range, loading, loadAll } = useRangeQuery(
+  fetchAnalysis, response => response.portfolio.range, { inheritRange: true },
 )
-const loading = ref(false)
-const portfolio = ref<Portfolio | null>(null)
-const waste = ref<WasteAnalysis | null>(null)
-const reviews = ref<ReviewsAnalysis | null>(null)
-const nutrition = ref<NutritionAnalysis | null>(null)
+const portfolio = computed(() => data.value?.portfolio)
+const waste = computed(() => data.value?.waste)
+const reviews = computed(() => data.value?.reviews)
+const nutrition = computed(() => data.value?.nutrition)
 
 const page = ref(1)
+watch(data, () => { page.value = 1 })
 const drawerVisible = ref(false)
 const drawerDishId = ref<number | null>(null)
 
@@ -33,33 +47,19 @@ const QUADRANT_COLORS: Record<string, string> = {
 }
 const SENTIMENT_LABELS: Record<string, string> = { pos: '正面', neu: '中性', neg: '负面' }
 
-async function loadAll() {
-  loading.value = true
-  try {
-    const params = range.value ? { start: range.value[0], end: range.value[1] } : undefined
-    const pf = await fetchPortfolio(params)
-    portfolio.value = pf
-    if (!range.value) range.value = [pf.range.start, pf.range.end]
-    appStore.setRange(pf.range.start, pf.range.end)
-    const p = { start: pf.range.start, end: pf.range.end }
-    const [w, r, n] = await Promise.all([fetchWaste(p), fetchReviews(p), fetchNutrition(p)])
-    waste.value = w
-    reviews.value = r
-    nutrition.value = n
-  } finally {
-    loading.value = false
-  }
-}
-
 onMounted(loadAll)
 
-const pagedDishes = computed(() => {
-  const all = portfolio.value?.dishes ?? []
-  return all.slice((page.value - 1) * 10, page.value * 10)
-})
+const sort = ref<DishSort>({ prop: 'revenue', order: null })
+const pagedDishes = computed(() => dishPage(portfolio.value?.dishes ?? [], sort.value, page.value, 10))
 
-function openDrawer(row: DishStat) {
-  drawerDishId.value = row.dish_id
+function sortDishes({ prop, order }: { prop: string | null; order: string | null }) {
+  sort.value = { prop: prop === 'quantity' ? prop : 'revenue',
+    order: order === 'ascending' || order === 'descending' ? order : null }
+  page.value = 1
+}
+
+function openDrawer(dishId: number) {
+  drawerDishId.value = dishId
   drawerVisible.value = true
 }
 
@@ -84,12 +84,7 @@ const scatterOption = computed<EChartsOption>(() => {
     })
   }
   return {
-    tooltip: {
-      formatter: (p: unknown) => {
-        const v = (p as { value: number[] }).value
-        return `${v[3]}<br/>销量：${v[0]}　毛利率：${v[1]}%<br/>营收：¥${v[2].toLocaleString()}`
-      },
-    },
+    tooltip: dishTooltip,
     legend: { data: Object.keys(QUADRANT_COLORS) },
     xAxis: { type: 'value', name: '销量' },
     yAxis: { type: 'value', name: '毛利率（%）' },
@@ -112,17 +107,17 @@ const wasteTopOption = computed<EChartsOption>(() => ({
   ],
 }))
 
-const reasonOption = computed<EChartsOption>(() => ({
-  tooltip: { trigger: 'item' },
-  legend: { bottom: 0 },
-  series: [
-    {
-      type: 'pie',
-      radius: ['35%', '65%'],
-      data: waste.value?.by_reason.map((r) => ({ name: r.reason, value: r.wasted })) ?? [],
-    },
-  ],
-}))
+function shareChart(items: { name: string; value: number }[], formatter?: string): EChartsOption {
+  return {
+    tooltip: { trigger: 'item', formatter },
+    legend: { bottom: 0 },
+    series: [{ type: 'pie', radius: ['35%', '65%'], data: items }],
+  }
+}
+
+const reasonOption = computed(() => shareChart(
+  waste.value?.by_reason.map(r => ({ name: r.reason, value: r.wasted })) ?? [],
+))
 
 const wasteTrendOption = computed<EChartsOption>(() => ({
   tooltip: { trigger: 'axis' },
@@ -149,20 +144,10 @@ const ratingDistOption = computed<EChartsOption>(() => ({
   ],
 }))
 
-const sentimentOption = computed<EChartsOption>(() => ({
-  tooltip: { trigger: 'item' },
-  legend: { bottom: 0 },
-  series: [
-    {
-      type: 'pie',
-      radius: ['35%', '65%'],
-      data: Object.entries(reviews.value?.summary.sentiment_dist ?? {}).map(([k, v]) => ({
-        name: SENTIMENT_LABELS[k] ?? k,
-        value: v,
-      })),
-    },
-  ],
-}))
+const sentimentOption = computed(() => shareChart(
+  Object.entries(reviews.value?.summary.sentiment_dist ?? {})
+    .map(([key, value]) => ({ name: SENTIMENT_LABELS[key] ?? key, value })),
+))
 
 const tagOption = computed<EChartsOption>(() => {
   const entries = Object.entries(reviews.value?.summary.tag_counts ?? {}).slice(0, 10)
@@ -182,23 +167,16 @@ const tagOption = computed<EChartsOption>(() => {
   }
 })
 
-const categoryOption = computed<EChartsOption>(() => ({
-  tooltip: { trigger: 'item', formatter: '{b}：¥{c}（{d}%）' },
-  legend: { bottom: 0 },
-  series: [
-    {
-      type: 'pie',
-      radius: ['35%', '65%'],
-      data: nutrition.value?.category_share.map((c) => ({ name: c.category, value: c.revenue })) ?? [],
-    },
-  ],
-}))
+const categoryOption = computed(() => shareChart(
+  nutrition.value?.category_share.map(c => ({ name: c.category, value: c.revenue })) ?? [],
+  '{b}：¥{c}（{d}%）',
+))
 </script>
 
 <template>
   <div v-loading="loading">
     <el-card style="margin-bottom: 16px">
-      <div style="display: flex; justify-content: space-between; align-items: center">
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center">
         <span style="font-weight: 600">菜品分析</span>
         <el-date-picker
           v-model="range"
@@ -236,12 +214,16 @@ const categoryOption = computed<EChartsOption>(() => ({
           </div>
           <ChartPanel :option="scatterOption" height="360px" />
         </el-card>
-        <el-table :data="pagedDishes" size="small" @row-click="openDrawer">
-          <el-table-column prop="name" label="菜品" width="130" />
+        <el-table :data="pagedDishes" size="small" @row-click="(row: DishStat) => openDrawer(row.dish_id)" @sort-change="sortDishes">
+          <el-table-column prop="name" label="菜品" width="130">
+            <template #default="{ row }">
+              <button type="button" class="dish-link" @click.stop="openDrawer(row.dish_id)">{{ row.name }}</button>
+            </template>
+          </el-table-column>
           <el-table-column prop="stall_name" label="档口" width="100" />
           <el-table-column prop="category" label="品类" width="70" />
-          <el-table-column prop="quantity" label="销量" width="80" sortable />
-          <el-table-column label="营收" width="110" sortable prop="revenue">
+          <el-table-column prop="quantity" label="销量" width="80" sortable="custom" />
+          <el-table-column label="营收" width="110" sortable="custom" prop="revenue">
             <template #default="{ row }">{{ money(row.revenue) }}</template>
           </el-table-column>
           <el-table-column label="毛利率" width="90">
@@ -269,6 +251,7 @@ const categoryOption = computed<EChartsOption>(() => ({
           </el-table-column>
         </el-table>
         <el-pagination
+          :pager-count="5"
           v-model:current-page="page"
           :page-size="10"
           :total="portfolio?.dishes.length ?? 0"
@@ -387,15 +370,21 @@ const categoryOption = computed<EChartsOption>(() => ({
     <DishDrawer
       v-model="drawerVisible"
       :dish-id="drawerDishId"
-      :start="range?.[0] ?? ''"
-      :end="range?.[1] ?? ''"
+      :start="portfolio?.range.start ?? ''"
+      :end="portfolio?.range.end ?? ''"
     />
   </div>
 </template>
 
 <style scoped>
-.chart-title {
-  font-weight: 600;
-  margin-bottom: 8px;
+.dish-link {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
 }
+.dish-link:hover { text-decoration: underline; }
 </style>

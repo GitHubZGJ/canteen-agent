@@ -1,9 +1,6 @@
 import { get } from './http'
 import type { Heatmap, Overview, RankItem, TrendItem } from './types'
 
-export const fetchOverview = (params?: object) => get<Overview>('/api/dashboard/overview', params)
-export const fetchTrend = (params?: object) =>
-  get<{ range: unknown; items: TrendItem[] }>('/api/dashboard/trend', params)
-export const fetchRanking = (params?: object) =>
-  get<{ items: RankItem[] }>('/api/dashboard/ranking', params)
-export const fetchHeatmap = (params?: object) => get<Heatmap>('/api/dashboard/heatmap', params)
+export type Dashboard = { overview: Overview; trend: TrendItem[]; ranking: RankItem[]; heatmap: Heatmap }
+
+export const fetchDashboard = (params?: object) => get<Dashboard>('/api/dashboard/summary', params)

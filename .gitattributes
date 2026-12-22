@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.png binary
 *.db binary
+# Keep the archived diff byte-exact, including Git's leading space on blank context lines.
+docs/benchmarks/before-refactor.patch -text whitespace=-blank-at-eol
+frontend/src/desktop/OFL.txt -text whitespace=cr-at-eol

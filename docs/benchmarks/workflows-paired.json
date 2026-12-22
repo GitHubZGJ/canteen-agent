@@ -1,0 +1,935 @@
+{
+  "measured_date": "2026-12-21",
+  "command": "python -X utf8 scripts/benchmark_workflows.py --compare <baseline> --rounds 5 --samples 5",
+  "unit": "ms",
+  "rounds": 5,
+  "repeat_samples": 5,
+  "os": "Windows 11",
+  "python": "3.12.3",
+  "sqlite": "3.45.1",
+  "node": "24.11.0",
+  "browser": "Microsoft Edge 149.0.4022.69 headless",
+  "cpu": "AMD Ryzen 7 5800H with Radeon Graphics",
+  "days": 180,
+  "seed": 42,
+  "end_date": "2026-11-06",
+  "orders": 259949,
+  "order_items": 416035,
+  "baseline_git": "a4f0e51",
+  "baseline_patch_sha256": "0d08fe888e986896840c1459b39da54b4094ecae69343d77715495d87d25a93f",
+  "scenarios": {
+    "forecast": {
+      "first": {
+        "n_per_version": 5,
+        "before_ms": 815.66,
+        "after_ms": 224.73,
+        "ratio": 3.6295
+      },
+      "repeat": {
+        "n_per_version": 25,
+        "before_ms": 835.06,
+        "after_ms": 4.94,
+        "ratio": 169.0405
+      },
+      "after_write": {
+        "n_per_version": 5,
+        "before_ms": 793.57,
+        "after_ms": 81.94,
+        "ratio": 9.6848
+      }
+    },
+    "dashboard": {
+      "first": {
+        "n_per_version": 5,
+        "before_ms": 2848.48,
+        "after_ms": 790.53,
+        "ratio": 3.6033
+      },
+      "repeat": {
+        "n_per_version": 25,
+        "before_ms": 2468.88,
+        "after_ms": 354.74,
+        "ratio": 6.9597
+      },
+      "after_write": {
+        "n_per_version": 5,
+        "before_ms": 2611.6,
+        "after_ms": 364,
+        "ratio": 7.1747
+      }
+    },
+    "mixed": {
+      "first": {
+        "n_per_version": 5,
+        "before_ms": 5473.24,
+        "after_ms": 1777.89,
+        "ratio": 3.0785
+      },
+      "repeat": {
+        "n_per_version": 25,
+        "before_ms": 4931.34,
+        "after_ms": 966.21,
+        "ratio": 5.1038
+      },
+      "after_write": {
+        "n_per_version": 5,
+        "before_ms": 4941.94,
+        "after_ms": 1201.94,
+        "ratio": 4.1116
+      }
+    }
+  },
+  "generation": {
+    "before": {
+      "count": 15,
+      "median_ms": 17028.07,
+      "min_ms": 14522.21,
+      "max_ms": 18316.85
+    },
+    "after": {
+      "count": 15,
+      "median_ms": 17268.11,
+      "min_ms": 15450.36,
+      "max_ms": 23358.14
+    }
+  },
+  "ratios_by_round": {
+    "forecast": {
+      "first": [
+        4.9205,
+        3.4811,
+        3.284,
+        3.5828,
+        3.4777
+      ],
+      "repeat": [
+        282.9563,
+        141.1438,
+        148.5607,
+        166.3667,
+        153.7358
+      ],
+      "after_write": [
+        9.9948,
+        9.2381,
+        9.6848,
+        12.0948,
+        11.1478
+      ]
+    },
+    "dashboard": {
+      "first": [
+        3.4805,
+        3.8515,
+        3.3355,
+        3.8604,
+        3.9278
+      ],
+      "repeat": [
+        6.8921,
+        7.4436,
+        6.8478,
+        7.4347,
+        6.2509
+      ],
+      "after_write": [
+        5.7832,
+        9.0349,
+        7.894,
+        6.7916,
+        7.0481
+      ]
+    },
+    "mixed": {
+      "first": [
+        3.2633,
+        2.9578,
+        3.0196,
+        3.398,
+        3.2426
+      ],
+      "repeat": [
+        5.3834,
+        4.8906,
+        4.9741,
+        4.7875,
+        5.2557
+      ],
+      "after_write": [
+        4.2069,
+        4.0238,
+        2.4203,
+        4.1911,
+        4.6533
+      ]
+    }
+  },
+  "method": {
+    "first": "每轮、场景和版本使用独立 Python 进程，新建并填充同规模 SQLite 后首次操作 1 次，每版共 5 个观测。",
+    "repeat": "每轮在同一服务上重复 5 次，汇总每版全部 25 个值取中位数，浏览器每次新建上下文。",
+    "after_write": "每轮对符合条件的首条明细加一份，同步增加订单及明细金额并提交，随后操作 1 次。每版共 5 个观测。",
+    "forecast": "单菜 14 天回测服务含写库。核对最后运行返回值与详情，去掉 created_at。",
+    "dashboard": "Edge 已登录，从导航至首项含金额、4 个画布且无加载遮罩。核对末次概览、趋势、时段热力和档口前 8。",
+    "mixed": "Edge 登录请求至看板、回测与详情、规则 SSE、周报生成及标题呈现。核对末次周报 Markdown。",
+    "ratio": "改造前中位数除以改造后中位数，由保留两位小数的样本计算。仅比较末次指定业务输出，不能据此推断每次所有接口逐字相同。",
+    "browser": "Windows 本机 Microsoft Edge 无头模式。看板在已登录导航时并行加载页面和汇总，四图首屏直接绘制。",
+    "baseline": "a4f0e51 加 before-refactor.patch。使用同一计时驱动和 Python 环境，各自按前端锁文件构建。",
+    "isolation": "测试用 SQLite 文件、签名密钥和回环端口均临时生成。未清操作系统页缓存，未计造数、服务启动、模型供应商调用。",
+    "confirmation": "交付版本的独立配对复测。顺序随轮次轮换，每对的先后也轮换。未同时运行其他项目测试。前期有并行负载的探索性测试另见 workflows-exploratory.json，未混入这里。",
+    "integrity": "每个进程计时结束后，对更新后的食堂、档口、菜品、订单、明细、评价、浪费记录按主键顺序逐行计算 SHA-256，仅排除自动生成的菜品创建时间。每种操作另核验末次指定业务输出。",
+    "generation": "generation_ms 单列生成新库所用时间，不含建表迁移、接口请求、浏览器或后续核验，不计入用户操作时间。",
+    "per_round": "每轮内改造前中位数除以改造后中位数，用于显示波动。汇总倍数按两版全部对应样本的中位数计算。"
+  },
+  "runs": [
+    {
+      "round": 1,
+      "case": "forecast",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 16003.07,
+      "samples_ms": {
+        "first": [
+          950.88
+        ],
+        "repeat": [
+          1356.97,
+          1230.86,
+          1180.97,
+          1346.3,
+          817.24
+        ],
+        "after_write": [
+          694.04
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d"
+    },
+    {
+      "round": 1,
+      "case": "forecast",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 17268.11,
+      "samples_ms": {
+        "first": [
+          193.25
+        ],
+        "repeat": [
+          4.44,
+          4.34,
+          4.35,
+          4.39,
+          4.35
+        ],
+        "after_write": [
+          69.44
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d"
+    },
+    {
+      "round": 1,
+      "case": "dashboard",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 17001.68,
+      "samples_ms": {
+        "first": [
+          823.58
+        ],
+        "repeat": [
+          491.74,
+          345.01,
+          339.33,
+          317.33,
+          314.03
+        ],
+        "after_write": [
+          390.05
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e"
+    },
+    {
+      "round": 1,
+      "case": "dashboard",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 14821.33,
+      "samples_ms": {
+        "first": [
+          2866.44
+        ],
+        "repeat": [
+          2338.7,
+          2460.63,
+          2283.97,
+          2305.8,
+          2468.88
+        ],
+        "after_write": [
+          2255.74
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e"
+    },
+    {
+      "round": 1,
+      "case": "mixed",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 14916.75,
+      "samples_ms": {
+        "first": [
+          5164.96
+        ],
+        "repeat": [
+          5173.38,
+          4977.73,
+          4548.58,
+          4472.64,
+          4866.3
+        ],
+        "after_write": [
+          4941.94
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f"
+    },
+    {
+      "round": 1,
+      "case": "mixed",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 16113.55,
+      "samples_ms": {
+        "first": [
+          1582.72
+        ],
+        "repeat": [
+          903.94,
+          916.17,
+          898.49,
+          879.17,
+          953.08
+        ],
+        "after_write": [
+          1174.73
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f"
+    },
+    {
+      "round": 2,
+      "case": "dashboard",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 18700.54,
+      "samples_ms": {
+        "first": [
+          732.47
+        ],
+        "repeat": [
+          348.46,
+          339.9,
+          450.6,
+          317.87,
+          368.93
+        ],
+        "after_write": [
+          337.34
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e"
+    },
+    {
+      "round": 2,
+      "case": "dashboard",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 16539.43,
+      "samples_ms": {
+        "first": [
+          2821.09
+        ],
+        "repeat": [
+          2685.35,
+          2370.42,
+          2308.63,
+          2695.68,
+          2593.81
+        ],
+        "after_write": [
+          3047.84
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e"
+    },
+    {
+      "round": 2,
+      "case": "mixed",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 18079.9,
+      "samples_ms": {
+        "first": [
+          5473.24
+        ],
+        "repeat": [
+          5395.4,
+          4946.52,
+          4629.61,
+          4674.07,
+          4520.32
+        ],
+        "after_write": [
+          4817.37
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f"
+    },
+    {
+      "round": 2,
+      "case": "mixed",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 15450.36,
+      "samples_ms": {
+        "first": [
+          1850.44
+        ],
+        "repeat": [
+          888.71,
+          966.21,
+          956.05,
+          955.73,
+          954.34
+        ],
+        "after_write": [
+          1197.22
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f"
+    },
+    {
+      "round": 2,
+      "case": "forecast",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 16368.79,
+      "samples_ms": {
+        "first": [
+          197.77
+        ],
+        "repeat": [
+          4.42,
+          4.49,
+          4.73,
+          4.73,
+          5.86
+        ],
+        "after_write": [
+          72.75
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d"
+    },
+    {
+      "round": 2,
+      "case": "forecast",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 14766.15,
+      "samples_ms": {
+        "first": [
+          688.45
+        ],
+        "repeat": [
+          667.61,
+          670.42,
+          683.12,
+          664.76,
+          652.64
+        ],
+        "after_write": [
+          672.07
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d"
+    },
+    {
+      "round": 3,
+      "case": "mixed",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 14522.21,
+      "samples_ms": {
+        "first": [
+          5316.35
+        ],
+        "repeat": [
+          5154.6,
+          4962.6,
+          4658.94,
+          4858.48,
+          4615.23
+        ],
+        "after_write": [
+          4799.33
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f"
+    },
+    {
+      "round": 3,
+      "case": "mixed",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 16156.02,
+      "samples_ms": {
+        "first": [
+          1760.6
+        ],
+        "repeat": [
+          900.32,
+          976.75,
+          928.55,
+          985.83,
+          980.33
+        ],
+        "after_write": [
+          1982.92
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f"
+    },
+    {
+      "round": 3,
+      "case": "forecast",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 19870.85,
+      "samples_ms": {
+        "first": [
+          224.73
+        ],
+        "repeat": [
+          4.54,
+          5.18,
+          5.49,
+          4.94,
+          4.35
+        ],
+        "after_write": [
+          81.94
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d"
+    },
+    {
+      "round": 3,
+      "case": "forecast",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 18312.09,
+      "samples_ms": {
+        "first": [
+          738.02
+        ],
+        "repeat": [
+          726.38,
+          775.88,
+          814.65,
+          719.4,
+          733.89
+        ],
+        "after_write": [
+          793.57
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d"
+    },
+    {
+      "round": 3,
+      "case": "dashboard",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 15875.59,
+      "samples_ms": {
+        "first": [
+          2848.48
+        ],
+        "repeat": [
+          2848.31,
+          2649.34,
+          2659.43,
+          2626.07,
+          2798.87
+        ],
+        "after_write": [
+          2873.43
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e"
+    },
+    {
+      "round": 3,
+      "case": "dashboard",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 23358.14,
+      "samples_ms": {
+        "first": [
+          853.98
+        ],
+        "repeat": [
+          382.98,
+          348.51,
+          388.36,
+          403.48,
+          389.35
+        ],
+        "after_write": [
+          364
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e"
+    },
+    {
+      "round": 4,
+      "case": "forecast",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 19369.3,
+      "samples_ms": {
+        "first": [
+          227.66
+        ],
+        "repeat": [
+          7.88,
+          8.56,
+          4.94,
+          5.39,
+          5.4
+        ],
+        "after_write": [
+          83.22
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d"
+    },
+    {
+      "round": 4,
+      "case": "forecast",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 18190.93,
+      "samples_ms": {
+        "first": [
+          815.66
+        ],
+        "repeat": [
+          916.99,
+          835.06,
+          898.38,
+          944.75,
+          893.17
+        ],
+        "after_write": [
+          1006.53
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d"
+    },
+    {
+      "round": 4,
+      "case": "dashboard",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 17348.7,
+      "samples_ms": {
+        "first": [
+          2833.89
+        ],
+        "repeat": [
+          2604.54,
+          2501.56,
+          2435.7,
+          2434.07,
+          2547.42
+        ],
+        "after_write": [
+          2391.92
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e"
+    },
+    {
+      "round": 4,
+      "case": "dashboard",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 16448.53,
+      "samples_ms": {
+        "first": [
+          734.1
+        ],
+        "repeat": [
+          356.28,
+          327.46,
+          368.7,
+          327.67,
+          336.47
+        ],
+        "after_write": [
+          352.19
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e"
+    },
+    {
+      "round": 4,
+      "case": "mixed",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 16651.35,
+      "samples_ms": {
+        "first": [
+          1777.89
+        ],
+        "repeat": [
+          1092.26,
+          996.69,
+          962.14,
+          987.83,
+          1041.52
+        ],
+        "after_write": [
+          1217.26
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f"
+    },
+    {
+      "round": 4,
+      "case": "mixed",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 18316.85,
+      "samples_ms": {
+        "first": [
+          6041.29
+        ],
+        "repeat": [
+          5505.28,
+          4931.34,
+          4698.54,
+          4731.51,
+          4771.7
+        ],
+        "after_write": [
+          5101.62
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f"
+    },
+    {
+      "round": 5,
+      "case": "dashboard",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 17915.2,
+      "samples_ms": {
+        "first": [
+          3105.06
+        ],
+        "repeat": [
+          2680.7,
+          2392.19,
+          2411.47,
+          2393.61,
+          2409.09
+        ],
+        "after_write": [
+          2611.6
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e"
+    },
+    {
+      "round": 5,
+      "case": "dashboard",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 18744.77,
+      "samples_ms": {
+        "first": [
+          790.53
+        ],
+        "repeat": [
+          456.14,
+          406.6,
+          385.4,
+          354.74,
+          335.51
+        ],
+        "after_write": [
+          370.54
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e"
+    },
+    {
+      "round": 5,
+      "case": "mixed",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 18997.55,
+      "samples_ms": {
+        "first": [
+          1795.6
+        ],
+        "repeat": [
+          1000.94,
+          1067.52,
+          1001.57,
+          1067.6,
+          1008.63
+        ],
+        "after_write": [
+          1201.94
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f"
+    },
+    {
+      "round": 5,
+      "case": "mixed",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 17028.07,
+      "samples_ms": {
+        "first": [
+          5822.34
+        ],
+        "repeat": [
+          5458.77,
+          5317.61,
+          5301.08,
+          5226.57,
+          5269.64
+        ],
+        "after_write": [
+          5592.94
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f"
+    },
+    {
+      "round": 5,
+      "case": "forecast",
+      "side": "before",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 17058.36,
+      "samples_ms": {
+        "first": [
+          832.62
+        ],
+        "repeat": [
+          825.82,
+          916.71,
+          924.52,
+          842.25,
+          867.07
+        ],
+        "after_write": [
+          982.01
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d"
+    },
+    {
+      "round": 5,
+      "case": "forecast",
+      "side": "after",
+      "orders": 259949,
+      "order_items": 416035,
+      "generation_ms": 18745.23,
+      "samples_ms": {
+        "first": [
+          239.42
+        ],
+        "repeat": [
+          5.18,
+          5.64,
+          7.22,
+          5.57,
+          5.85
+        ],
+        "after_write": [
+          88.09
+        ]
+      },
+      "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d"
+    }
+  ]
+}

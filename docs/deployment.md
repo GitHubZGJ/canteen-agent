@@ -1,96 +1,149 @@
-# 部署手册
+# 构建、部署与恢复
 
-## 简介
+以下命令从仓库根目录的 Windows PowerShell 执行。Docker 演示和本地开发任选一种。两者默认都占用 8000 端口。演示只需要本机服务，首次安装或构建仍需访问依赖仓库。已验证的数据库是 SQLite。
 
-本手册覆盖本地开发、Docker Compose 部署、环境变量、数据初始化与常见问题。模块与接口设计见 [架构设计](architecture.md)。
+## 方式一 · Docker Desktop 演示
 
-## 环境要求
+打开 Docker Desktop，确认 `docker version` 能显示 Server。下面在新的 PowerShell 窗口中创建一个独立 Compose 项目，使用公开的示例文件和仅本窗口有效的随机签名密钥。它不会读取项目私有 `.env` 或复用默认项目的数据卷。已有同名演示项目请换一个名字，或直接使用原项目的配置。
 
-| 组件 | 版本 | 用途 |
-| --- | --- | --- |
-| Python | 3.12 及以上 | 后端与数据脚本 |
-| Node.js | 22 及以上 | 前端开发与构建 |
-| Docker | 24 及以上（可选） | 容器化部署 |
-
-## 本地开发
-
-在项目根目录准备配置：
-
-```bash
-cp .env.example .env
+```powershell
+$key = New-Object byte[] 48
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($key)
+$rng.Dispose()
+$env:JWT_SECRET = [Convert]::ToBase64String($key)
+$env:SEED_DEMO_USERS = 'true'
+$env:CANTEEN_BIND_HOST = '127.0.0.1'
+$env:BUSINESS_TIMEZONE = 'Asia/Shanghai'
+$env:LLM_API_KEY = $env:LLM_BASE_URL = $env:LLM_MODEL = ''
+$dc = @('compose','-p','canteen-demo','--env-file','.env.example','-f','docker-compose.yml')
+docker @dc config --quiet
+docker @dc up -d --build --wait
+docker @dc ps
+Invoke-RestMethod http://127.0.0.1:8000/api/health
 ```
 
-编辑 `.env`，至少填写 `JWT_SECRET`（任意随机串）；大模型三项可留空，系统自动使用规则模式。
+首次创建的空卷只包含表结构和演示用户。生成经营数据需要单独运行下面一条命令。
 
-后端：
-
-```bash
-cd backend
-python -m venv .venv
-.venv/Scripts/python.exe -m pip install -r requirements-dev.txt
-.venv/Scripts/python.exe scripts/dev.py start        # 自动迁移 + 播种演示账号
-.venv/Scripts/python.exe scripts/generate_data.py    # 生成 180 天模拟数据
+```powershell
+docker @dc exec -T backend python scripts/generate_data.py --days 180 --seed 42 --end-date 2026-11-06
 ```
 
-接口文档：http://127.0.0.1:8000/docs 。Linux 与 macOS 把 `.venv/Scripts/python.exe` 换成 `.venv/bin/python`。
+打开 [经营看板](http://127.0.0.1:8080/dashboard)，用 `admin` 和 `Admin@123` 登录。可在 [API 文档](http://127.0.0.1:8000/docs) 查看契约。容器内数据库在 `/data/canteen.db`，命名卷由项目名隔离。下次在新窗口重新生成密钥并执行 `up` 会使旧登录失效，数据卷保留。需要固定登录有效期时，应在受保护的部署配置里保存同一随机密钥。
 
-前端：
-
-```bash
-cd frontend
-npm install
-npm run dev
+```powershell
+docker @dc logs --tail 80 backend frontend
+docker @dc down
 ```
 
-访问 http://localhost:5173 ，Vite 会把 `/api` 代理到 `127.0.0.1:8000`。演示账号见 README。
+`down` 默认保留命名卷。不要在业务环境附加 `-v`。演示端口默认仅发布到回环地址，变更 `CANTEEN_BIND_HOST` 前先评估访问范围、账号和 TLS。[Compose 配置](../docker-compose.yml) · [Docker 端口发布说明](https://docs.docker.com/engine/network/port-publishing/)
 
-## Docker Compose 部署
+## 方式二 · 本地开发
 
-```bash
-cp .env.example .env     # 至少修改 JWT_SECRET
-docker compose up -d --build
-docker compose exec backend python scripts/generate_data.py
+本次实测 Python 3.12.3、Node 24.11.0。若只有 `python` 命令，确认版本为 3.12 后可用它替代 `py -3.12`。已有可用虚拟环境可跳过创建。`npm ci` 按锁文件重新安装前端依赖。
+
+```powershell
+py -3.12 -m venv backend\.venv
+$python = (Resolve-Path .\backend\.venv\Scripts\python.exe).Path
+& $python -m pip install -r backend/requirements-dev.txt
+& $python -m pip check
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
 ```
 
-- 前端：http://localhost:8080
-- 接口文档：http://localhost:8000/docs
-- 数据库持久化在数据卷 `canteen-data`（容器内 `/data/canteen.db`）
-- 停止并保留数据：`docker compose down`
-- 停止并删除数据：`docker compose down -v`（谨慎）
+下列命令每次为演示创建单独的 SQLite 文件，保留在被 Git 忽略的 `.run` 目录。不要把演示账号开关用于已有业务库。需要长期复用同一个演示库时，请保存原路径和签名密钥。
 
-## 环境变量
+```powershell
+$run = New-Item -ItemType Directory -Force .run
+$id = [guid]::NewGuid().ToString('N')
+$env:CANTEEN_ENV_FILE = Join-Path $run.FullName "$id.env"
+New-Item -ItemType File -Path $env:CANTEEN_ENV_FILE | Out-Null
+$db = (Join-Path $run.FullName "$id.db").Replace('\','/')
+$env:DATABASE_URL = "sqlite:///$db"
+$env:JWT_SECRET = & $python -c "import secrets; print(secrets.token_urlsafe(48))"
+$env:SEED_DEMO_USERS = 'true'
+$env:BUSINESS_TIMEZONE = 'Asia/Shanghai'
+$env:LLM_API_KEY = $env:LLM_BASE_URL = $env:LLM_MODEL = ''
+Push-Location backend
+& $python -X utf8 scripts/generate_data.py --days 180 --seed 42 --end-date 2026-11-06
+& $python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+Pop-Location
+```
 
-| 变量 | 说明 | 默认 |
-| --- | --- | --- |
-| DATABASE_URL | 数据库连接；本地默认项目内 SQLite | 项目内 `data/canteen.db` |
-| JWT_SECRET | JWT 签名密钥，生产必填高强度随机值 | 无，必填 |
-| JWT_EXPIRE_HOURS | token 有效期（小时） | 24 |
-| LLM_BASE_URL / LLM_API_KEY / LLM_MODEL | OpenAI 兼容大模型接入 | 空，自动规则模式 |
-| AGENT_MAX_STEPS | 智能体单轮最大工具步数 | 8 |
+另开终端并从仓库根目录执行 `npm.cmd --prefix frontend run dev`。访问 [本地前端](http://127.0.0.1:5173)，Vite 将 `/api` 转给 8000。两个前台进程均可用 Ctrl+C 退出。也可在设置了同一环境的窗口中，进入 `backend` 运行 `.\.venv\Scripts\python.exe scripts/dev.py start`，用 `status` 和 `stop` 管理该实例。脚本用实例标记请求退出，并对 Windows 短暂的文件共享冲突做有限重试。遇到旧版 PID 记录不会强行结束进程。
 
-Docker 场景下 compose 会把 `DATABASE_URL` 覆盖为 `sqlite:////data/canteen.db`，`.env` 中的该值只影响本地开发。
+## 配置与账号
 
-## 数据初始化与导入
+[配置模型](../backend/app/core/config.py) 从进程环境和项目根目录 `.env` 读取，进程环境优先。可通过进程变量 `CANTEEN_ENV_FILE` 指定另一个文件。Docker 仅传入 [Compose](../docker-compose.yml) 明确列出的变量。复制 [.env.example](../.env.example) 时只新建缺失的文件，不要覆盖已有配置，也不要把真实值写入仓库。
 
-- 命令行生成：`python scripts/generate_data.py --days 180 --seed 42 --reset`
-- 数据管理页（管理员或经理）：生成模拟数据、下载模板、导入菜品 / 订单 / 评价三类 CSV
-- CSV 模板源文件：`backend/app/data_templates/`
-- 导入规则：逐行校验，合法行入库，错误行返回行号与原因；单次最多 5000 行、5 MB
-
-## 常见问题
-
-| 问题 | 处理 |
+| 变量 | 默认或要求 |
 | --- | --- |
-| 端口被占用 | 后端固定 8000、前端 5173、Docker 前端 8080；改端口时同步调整 Vite 代理与 compose |
-| 本机代理变量导致请求异常 | 后端大模型客户端已用 `trust_env=False` 直连；其他工具请自行清理畸形代理变量 |
-| 大模型返回 429 | 免费模型存在限流，稍后重试或更换模型；对话会自动降级规则模式 |
-| 没有大模型 Key | 规则模式覆盖全部核心功能，不影响演示与测试 |
-| 迁移失败 | 删除本地 `data/canteen.db` 后重启，或手动执行 `alembic upgrade head` |
-| 数据需要重置 | 数据管理页勾选「清空重建」，或执行 `generate_data.py --reset` |
+| `DATABASE_URL` | 本机默认项目 `data/canteen.db`。Compose 固定为 `sqlite:////data/canteen.db` |
+| `JWT_SECRET` | 启动必填，去掉两端空白后至少 32 个 UTF-8 字节。应随机生成 |
+| `JWT_EXPIRE_HOURS`、`JWT_ALGORITHM` | 默认 24 小时和 HS256。Compose 不转发自定义算法 |
+| `BUSINESS_TIMEZONE` | 默认 Asia/Shanghai，使用 IANA 时区名 |
+| `SEED_DEMO_USERS` | 默认 false。仅为用户表为空的演示库显式开启 |
+| `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL` | 三项齐全才启用外部模型，缺任一项走规则模式。基础地址后追加 `/chat/completions` |
+| `AGENT_MAX_STEPS` | 默认 8，控制模型单轮的工具调用数 |
+| `CANTEEN_BIND_HOST` | Compose 默认 127.0.0.1 |
+| `UI_BASE_URL`、`UI_SCREENSHOT_DIR` | 浏览器脚本可覆盖服务地址和截图目录。优先使用下方隔离验收入口 |
 
-## 生产部署注意事项
+本机演示账号为 `admin / Admin@123`、`manager / Manager@123`、`viewer / Viewer@123`。关闭播种不会删除已创建的账号。正式部署保持 `SEED_DEMO_USERS=false`，完成启动迁移后，用以下命令之一交互初始化管理员或更新密码。
 
-- 立即修改三个演示账号密码，并使用高强度 `JWT_SECRET`。
-- 在前置反向代理启用 HTTPS，限制 `/docs` 与调试接口的公网访问。
-- 定期备份 SQLite 文件（`data/canteen.db`）；并发要求高时切换 PostgreSQL，只需替换 `DATABASE_URL`。
-- 保留 `operation_log` 与 `tool_call_log`，便于审计智能体行为。
+```powershell
+.\backend\.venv\Scripts\python.exe backend/scripts/set_password.py admin
+docker compose exec backend python scripts/set_password.py admin
+```
+
+命令使用当前环境指向的数据库。只有 `admin` 可以由该脚本从零创建，其他名称要求用户已存在。密码至少 12 个字符且不超过 72 个 UTF-8 字节。接手旧演示库时分别轮换三个账号。改密令该用户旧令牌失效，轮换签名密钥会影响所有账号。
+
+## 数据准备、迁移和备份
+
+- 首次启动自动升级至 [当前迁移](../backend/alembic/versions/42b33fce9270_dataset_integrity.py)。无版本标记的 SQLite 库先核对结构，未知结构会拒绝接管。不要为绕过报错手工盖章。已标记的历史库仍应先对副本升级、检查外键、比对订单和回测点数。旧库升级后，不能追溯批次的数据来源保留为待确认。没有数据集代次的历史工单保留原状态供查阅，不再允许审批、执行或评估。请使用升级前备份回退，勿用旧版本直接连接升级后的库。
+- `generate_data.py` 无 `--reset` 且发现食堂后会拒绝重复生成。重建会替换食堂、档口、菜单、订单、评价、浪费等经营事实。已有回测引用的菜品、档口或食堂身份若不再匹配，整批回滚。匹配时保留回测点和归档周报，老回测缺失的实际量仍会按当前经营数据重算。仅在确认可重建的独立演示库使用。生成界面允许 30–365 天，命令行默认 180 天，截至 2026-11-06。
+- CSV [模板](../backend/app/data_templates) 含菜品、订单、评价。空库还需先提供食堂和档口主数据。编码支持 UTF-8 和 GB18030，每次最多 5,000 条数据行且文件不超过 5 MiB。错误示例最多返回 20 条。Nginx 接收 6 MiB 的请求体，给表单边界留空间，文件上限仍由后端检查。[Nginx 文档](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size)
+- 启用 WAL 时不要在有写入的情况下只复制主文件。下面是本机默认库的 SQLite 在线备份示例，源文件以只读模式打开，备份文件名随机。自定义数据库请改为实际文件路径，另行保管备份。
+
+```powershell
+$source = (Resolve-Path .\data\canteen.db).Path
+$backup = Join-Path $env:TEMP ("canteen-backup-" + [guid]::NewGuid() + ".db")
+& .\backend\.venv\Scripts\python.exe -c "import sqlite3, pathlib, sys; src=sqlite3.connect(pathlib.Path(sys.argv[1]).as_uri()+'?mode=ro',uri=True); dst=sqlite3.connect(sys.argv[2]); src.backup(dst); print(dst.execute('PRAGMA integrity_check').fetchone(), dst.execute('PRAGMA foreign_key_check').fetchall()); dst.close(); src.close()" $source $backup
+```
+
+恢复时先停写，在独立目录还原完整备份。在副本上运行迁移、检查完整性、外键和已知经营数字，再切换连接配置。不要把旧库的 WAL 文件和新主文件混用。容器卷需在容器内或挂载该卷的维护环境中备份。[SQLite 在线备份说明](https://www.sqlite.org/backup.html)
+
+## 验收与排错
+
+在已安装开发依赖和构建前端的情况下执行。浏览器步骤使用本机 Microsoft Edge。Docker 验收使用支持 `!override` 的 Compose，检查随机项目、临时卷与回环端口后才启动，退出时只清本次项目的容器和卷。
+
+```powershell
+$python = (Resolve-Path .\backend\.venv\Scripts\python.exe).Path
+npm.cmd --prefix frontend test
+npm.cmd --prefix frontend run build
+Push-Location backend
+& $python -m ruff check app scripts tests alembic
+& $python -X utf8 -m pytest tests -q --hypothesis-seed=42 --hypothesis-show-statistics
+& $python -X utf8 scripts/scan_secrets.py
+& $python -X utf8 scripts/audit_duplication.py
+& $python -X utf8 scripts/benchmark_workflows.py --acceptance --screenshots ../.run/acceptance-ui
+& $python -X utf8 scripts/verify_compose.py
+Pop-Location
+```
+
+| 症状 | 检查点 |
+| --- | --- |
+| 服务启动就退出 | 先检查签名密钥长度、时区名、目录权限和迁移日志。Compose 运行 `docker compose config --quiet`，避免在共享日志打印展开后的密钥 |
+| 提示生成结果待确认 | 页面与代理等待生成响应的上限均为 300 秒。网络断开后后台仍可能完成提交，先核对看板日期、订单量和操作记录。页面不会自动重试，重新勾选重建前请确认备份 |
+| 登录成功但没有指标 | 用户播种和经营数据生成是两步。确认生成器与服务连接同一个库 |
+| 登录返回 429 | 单进程内按账号限制近期失败或并发请求，等待 60 秒窗口释放后再试 |
+| 浏览器检查失败 | 确认 Edge 可执行文件存在、`frontend/dist` 为最新构建，查看脚本输出的失败检查和截图 |
+| 数据库版本无法识别 | 备份后在副本核查表结构、外键、检查约束、触发器和视图。不要删表或强制标记 |
+| 只有规则答复 | 检查模型三项是否齐全以及会话模式。旧规则会话不会因后来配置密钥自动变为模型会话 |
+
+`verify_m1.py` 至 `verify_m4.py` 单独运行会连接当前数据库，部分阶段写入业务记录。`npm run ui:check` 直接指向服务时也会产生数据。优先使用上面的 `--acceptance`，它在临时库中关闭外部模型。`verify_m4.py --live-llm`、`probe_llm.py` 和 `smoke_llm_agent.py` 涉及真实服务，可能传输输入或经营摘要并产生费用，只在明确允许的脱敏环境使用。
+
+## 验证静态资源传输
+
+前端镜像在构建时为 JS 和 CSS 生成 gzip 文件。Nginx 只在 `/assets/` 启用[预压缩文件协商](https://nginx.org/en/docs/http/ngx_http_gzip_static_module.html)，保留原文件。接口响应和 SSE 沿用原配置。替换 Nginx 基础镜像时，应确认它包含 `http_gzip_static_module`。
+
+在仓库根目录执行 `.\backend\.venv\Scripts\python.exe -X utf8 backend/scripts/verify_compose.py`。脚本构建隔离项目，按文件验证 `identity`、`gzip` 和 `gzip;q=0, identity` 三种请求的响应、缓存与正文一致性，再测试业务和重启。当前构建的 54 个静态文件响应体合计减少 69.51%。其中 HTML 直接声明的 4 个文件减少 76.92%。详见[验收记录](benchmarks/verification.json)。

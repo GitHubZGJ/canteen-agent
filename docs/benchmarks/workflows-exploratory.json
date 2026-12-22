@@ -1,0 +1,785 @@
+{
+  "note": "优化模拟生成器前的探索性配对数据。第 2 轮与后端测试存在并行负载。保留全部观测，不与最终复测混合。此阶段仅核对订单数、明细数与各场景末次输出，未采集七表指纹或造数时间。",
+  "measured_date": "2026-12-20",
+  "baseline_git": "a4f0e51",
+  "baseline_patch_sha256": "0d08fe888e986896840c1459b39da54b4094ecae69343d77715495d87d25a93f",
+  "unit": "ms",
+  "rounds": 5,
+  "repeat_samples": 5,
+  "order": "轮换场景次序和每对工作树的先后，使用当时的 benchmark_workflows.py --scenario <case> --root <tree> --samples 5，每次独立生成相同数据。",
+  "scenarios": {
+    "forecast": {
+      "first": {
+        "before_ms": 823.23,
+        "after_ms": 197.63,
+        "ratio": 4.1655
+      },
+      "repeat": {
+        "before_ms": 864.84,
+        "after_ms": 4.78,
+        "ratio": 180.9289
+      },
+      "after_write": {
+        "before_ms": 712.25,
+        "after_ms": 75.81,
+        "ratio": 9.3952
+      }
+    },
+    "dashboard": {
+      "first": {
+        "before_ms": 3198.91,
+        "after_ms": 714.93,
+        "ratio": 4.4744
+      },
+      "repeat": {
+        "before_ms": 2805.99,
+        "after_ms": 435.41,
+        "ratio": 6.4445
+      },
+      "after_write": {
+        "before_ms": 2868.21,
+        "after_ms": 516.72,
+        "ratio": 5.5508
+      }
+    },
+    "mixed": {
+      "first": {
+        "before_ms": 7340.77,
+        "after_ms": 2261.39,
+        "ratio": 3.2461
+      },
+      "repeat": {
+        "before_ms": 6093.11,
+        "after_ms": 989.47,
+        "ratio": 6.158
+      },
+      "after_write": {
+        "before_ms": 5616.62,
+        "after_ms": 1412.39,
+        "ratio": 3.9767
+      }
+    }
+  },
+  "runs": [
+    {
+      "run": 1,
+      "round": 1,
+      "case": "forecast",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          823.23
+        ],
+        "repeat": [
+          944.03,
+          1106.26,
+          1214.82,
+          907.21,
+          1092.81
+        ],
+        "after_write": [
+          738.13
+        ]
+      },
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 2,
+      "round": 1,
+      "case": "forecast",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          177.67
+        ],
+        "repeat": [
+          4.14,
+          4.04,
+          4.23,
+          4.15,
+          4.21
+        ],
+        "after_write": [
+          66.55
+        ]
+      },
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 3,
+      "round": 1,
+      "case": "dashboard",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          714.93
+        ],
+        "repeat": [
+          359.6,
+          447.97,
+          387.79,
+          337.74,
+          326.59
+        ],
+        "after_write": [
+          633.72
+        ]
+      },
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 4,
+      "round": 1,
+      "case": "dashboard",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          2343.65
+        ],
+        "repeat": [
+          2244.12,
+          2388.04,
+          2221.45,
+          2520.82,
+          2878.63
+        ],
+        "after_write": [
+          2645.9
+        ]
+      },
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 5,
+      "round": 1,
+      "case": "mixed",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          4529.1
+        ],
+        "repeat": [
+          4198.69,
+          4062.85,
+          4034.49,
+          4130.32,
+          4079.85
+        ],
+        "after_write": [
+          4219.7
+        ]
+      },
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 6,
+      "round": 1,
+      "case": "mixed",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          1481.25
+        ],
+        "repeat": [
+          918.99,
+          776.16,
+          935.28,
+          869.02,
+          875.48
+        ],
+        "after_write": [
+          1003.09
+        ]
+      },
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 7,
+      "round": 2,
+      "case": "dashboard",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          649.28
+        ],
+        "repeat": [
+          350.39,
+          337.24,
+          329.67,
+          417.43,
+          435.41
+        ],
+        "after_write": [
+          503.64
+        ]
+      },
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 8,
+      "round": 2,
+      "case": "dashboard",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          3198.91
+        ],
+        "repeat": [
+          3239.35,
+          2784.17,
+          2689.37,
+          2793.3,
+          2528.13
+        ],
+        "after_write": [
+          2529.78
+        ]
+      },
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 9,
+      "round": 2,
+      "case": "mixed",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          9277.34
+        ],
+        "repeat": [
+          6996.64,
+          5999.75,
+          6887.05,
+          6093.11,
+          5876.22
+        ],
+        "after_write": [
+          5616.62
+        ]
+      },
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 10,
+      "round": 2,
+      "case": "mixed",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          3383.93
+        ],
+        "repeat": [
+          1317.92,
+          1087.47,
+          989.47,
+          976.08,
+          965.76
+        ],
+        "after_write": [
+          1412.39
+        ]
+      },
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 11,
+      "round": 2,
+      "case": "forecast",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          187.26
+        ],
+        "repeat": [
+          4.61,
+          4.71,
+          5.19,
+          4.72,
+          5.06
+        ],
+        "after_write": [
+          75.81
+        ]
+      },
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 12,
+      "round": 2,
+      "case": "forecast",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          767.16
+        ],
+        "repeat": [
+          705.46,
+          693.15,
+          636.02,
+          705.25,
+          641.24
+        ],
+        "after_write": [
+          633.85
+        ]
+      },
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 13,
+      "round": 3,
+      "case": "mixed",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          5290.02
+        ],
+        "repeat": [
+          4715.37,
+          4744.32,
+          4612.54,
+          4494.96,
+          4802.78
+        ],
+        "after_write": [
+          4833.16
+        ]
+      },
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 14,
+      "round": 3,
+      "case": "mixed",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          1657.14
+        ],
+        "repeat": [
+          870.26,
+          907.5,
+          899.19,
+          896.77,
+          883.51
+        ],
+        "after_write": [
+          1213.34
+        ]
+      },
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 15,
+      "round": 3,
+      "case": "forecast",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          241.03
+        ],
+        "repeat": [
+          4.86,
+          5.05,
+          4.78,
+          4.97,
+          4.74
+        ],
+        "after_write": [
+          94.48
+        ]
+      },
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 16,
+      "round": 3,
+      "case": "forecast",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          906.35
+        ],
+        "repeat": [
+          906.35,
+          766.92,
+          911.52,
+          716.53,
+          778.29
+        ],
+        "after_write": [
+          712.25
+        ]
+      },
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 17,
+      "round": 3,
+      "case": "dashboard",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          5958.61
+        ],
+        "repeat": [
+          4232.3,
+          4161.64,
+          4488.18,
+          3171.49,
+          3397.59
+        ],
+        "after_write": [
+          3010.71
+        ]
+      },
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 18,
+      "round": 3,
+      "case": "dashboard",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          657.21
+        ],
+        "repeat": [
+          441.01,
+          378.36,
+          354.12,
+          393.79,
+          429.1
+        ],
+        "after_write": [
+          332.34
+        ]
+      },
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 19,
+      "round": 4,
+      "case": "forecast",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          197.63
+        ],
+        "repeat": [
+          4.27,
+          5.75,
+          5.6,
+          4.71,
+          4.17
+        ],
+        "after_write": [
+          74.04
+        ]
+      },
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 20,
+      "round": 4,
+      "case": "forecast",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          697.29
+        ],
+        "repeat": [
+          907.2,
+          720.75,
+          705.63,
+          696.36,
+          703.43
+        ],
+        "after_write": [
+          688.74
+        ]
+      },
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 21,
+      "round": 4,
+      "case": "dashboard",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          2893.59
+        ],
+        "repeat": [
+          2805.99,
+          2663.51,
+          2687.34,
+          2695.62,
+          2537.34
+        ],
+        "after_write": [
+          2868.21
+        ]
+      },
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 22,
+      "round": 4,
+      "case": "dashboard",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          1282.08
+        ],
+        "repeat": [
+          668.87,
+          632.24,
+          584.45,
+          527.84,
+          624.47
+        ],
+        "after_write": [
+          621.37
+        ]
+      },
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 23,
+      "round": 4,
+      "case": "mixed",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          2792.16
+        ],
+        "repeat": [
+          1540.7,
+          1294.28,
+          1250.95,
+          1192.45,
+          1347.4
+        ],
+        "after_write": [
+          1834.48
+        ]
+      },
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 24,
+      "round": 4,
+      "case": "mixed",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          7345.03
+        ],
+        "repeat": [
+          11062.98,
+          6498.72,
+          7205.82,
+          7180.77,
+          6852.52
+        ],
+        "after_write": [
+          7623.91
+        ]
+      },
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 25,
+      "round": 5,
+      "case": "dashboard",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          4134.28
+        ],
+        "repeat": [
+          3545.24,
+          3333.31,
+          4107.15,
+          4146.27,
+          3894.22
+        ],
+        "after_write": [
+          3373.46
+        ]
+      },
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 26,
+      "round": 5,
+      "case": "dashboard",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          1130.88
+        ],
+        "repeat": [
+          563.48,
+          614.27,
+          550.39,
+          485.12,
+          471.77
+        ],
+        "after_write": [
+          516.72
+        ]
+      },
+      "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 27,
+      "round": 5,
+      "case": "mixed",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          2261.39
+        ],
+        "repeat": [
+          1441.92,
+          1291.17,
+          1522.36,
+          1350.65,
+          1189.17
+        ],
+        "after_write": [
+          1654.39
+        ]
+      },
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 28,
+      "round": 5,
+      "case": "mixed",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          7340.77
+        ],
+        "repeat": [
+          6687.24,
+          6489.36,
+          6291.35,
+          6399.82,
+          6452.28
+        ],
+        "after_write": [
+          6468.81
+        ]
+      },
+      "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 29,
+      "round": 5,
+      "case": "forecast",
+      "side": "before",
+      "samples_ms": {
+        "first": [
+          1007.61
+        ],
+        "repeat": [
+          928.2,
+          944.96,
+          983.16,
+          864.84,
+          888.56
+        ],
+        "after_write": [
+          865.4
+        ]
+      },
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "orders": 259949,
+      "order_items": 416035
+    },
+    {
+      "run": 30,
+      "round": 5,
+      "case": "forecast",
+      "side": "after",
+      "samples_ms": {
+        "first": [
+          375.84
+        ],
+        "repeat": [
+          6.01,
+          6.4,
+          5.82,
+          7.48,
+          5.46
+        ],
+        "after_write": [
+          176.94
+        ]
+      },
+      "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "orders": 259949,
+      "order_items": 416035
+    }
+  ]
+}

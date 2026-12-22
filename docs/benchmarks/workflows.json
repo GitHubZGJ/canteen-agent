@@ -1,0 +1,137 @@
+{
+  "unit": "ms",
+  "python": "3.12.3",
+  "node": "24.11.0",
+  "days": 180,
+  "seed": 42,
+  "end_date": "2026-11-06",
+  "orders": 259949,
+  "order_items": 416035,
+  "baseline_git": "a4f0e51",
+  "baseline_patch_sha256": "0d08fe888e986896840c1459b39da54b4094ecae69343d77715495d87d25a93f",
+  "scenarios": {
+    "forecast": {
+      "final_output_sha256_before": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "final_output_sha256_after": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "phases": {
+        "first": {
+          "before_ms": [
+            626.83
+          ],
+          "after_ms": [
+            214.12
+          ],
+          "ratio": 2.9275
+        },
+        "repeat": {
+          "before_ms": [
+            614.5,
+            618.38,
+            621.51,
+            620.0,
+            613.3
+          ],
+          "after_ms": [
+            4.56,
+            5.62,
+            4.52,
+            4.57,
+            4.6
+          ],
+          "ratio": 135.3129
+        },
+        "after_write": {
+          "before_ms": [
+            614.08
+          ],
+          "after_ms": [
+            81.21
+          ],
+          "ratio": 7.5616
+        }
+      }
+    },
+    "dashboard": {
+      "final_output_sha256_before": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "final_output_sha256_after": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "phases": {
+        "first": {
+          "before_ms": [
+            2266.12
+          ],
+          "after_ms": [
+            1233.5
+          ],
+          "ratio": 1.8371
+        },
+        "repeat": {
+          "before_ms": [
+            2193.08,
+            2111.1,
+            2008.69,
+            2026.74,
+            2053.27
+          ],
+          "after_ms": [
+            675.61,
+            481.91,
+            516.13,
+            563.43,
+            471.62
+          ],
+          "ratio": 3.9782
+        },
+        "after_write": {
+          "before_ms": [
+            2030.28
+          ],
+          "after_ms": [
+            1158.5
+          ],
+          "ratio": 1.7525
+        }
+      }
+    },
+    "mixed": {
+      "final_output_sha256_before": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "final_output_sha256_after": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "phases": {
+        "first": {
+          "before_ms": [
+            4352.01
+          ],
+          "after_ms": [
+            2511.18
+          ],
+          "ratio": 1.7331
+        },
+        "repeat": {
+          "before_ms": [
+            4015.49,
+            4059.96,
+            4281.78,
+            4083.08,
+            3976.15
+          ],
+          "after_ms": [
+            1346.79,
+            1096.4,
+            1087.63,
+            944.61,
+            1092.73
+          ],
+          "ratio": 3.7154
+        },
+        "after_write": {
+          "before_ms": [
+            3969.52
+          ],
+          "after_ms": [
+            2124.37
+          ],
+          "ratio": 1.8686
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "unit": "ms",
+  "python": "3.12.3",
+  "node": "24.11.0",
+  "days": 180,
+  "seed": 42,
+  "end_date": "2026-11-06",
+  "orders": 259949,
+  "order_items": 416035,
+  "baseline_git": "a4f0e51",
+  "baseline_patch_sha256": "0d08fe888e986896840c1459b39da54b4094ecae69343d77715495d87d25a93f",
+  "scenarios": {
+    "forecast": {
+      "final_output_sha256_before": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "final_output_sha256_after": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d",
+      "phases": {
+        "first": {
+          "before_ms": [
+            626.83
+          ],
+          "after_ms": [
+            177.37
+          ],
+          "ratio": 3.534
+        },
+        "repeat": {
+          "before_ms": [
+            614.5,
+            618.38,
+            621.51,
+            620,
+            613.3
+          ],
+          "after_ms": [
+            4.29,
+            4.97,
+            4.47,
+            4.94,
+            4.18
+          ],
+          "ratio": 138.34
+        },
+        "after_write": {
+          "before_ms": [
+            614.08
+          ],
+          "after_ms": [
+            68.35
+          ],
+          "ratio": 8.9843
+        }
+      }
+    },
+    "dashboard": {
+      "final_output_sha256_before": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "final_output_sha256_after": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e",
+      "phases": {
+        "first": {
+          "before_ms": [
+            2266.12
+          ],
+          "after_ms": [
+            554.23
+          ],
+          "ratio": 4.0888
+        },
+        "repeat": {
+          "before_ms": [
+            2193.08,
+            2111.1,
+            2008.69,
+            2026.74,
+            2053.27
+          ],
+          "after_ms": [
+            340.89,
+            344.95,
+            335.55,
+            313.07,
+            305.57
+          ],
+          "ratio": 6.1191
+        },
+        "after_write": {
+          "before_ms": [
+            2030.28
+          ],
+          "after_ms": [
+            318.68
+          ],
+          "ratio": 6.3709
+        }
+      }
+    },
+    "mixed": {
+      "final_output_sha256_before": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "final_output_sha256_after": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+      "phases": {
+        "first": {
+          "before_ms": [
+            4352.01
+          ],
+          "after_ms": [
+            1716.77
+          ],
+          "ratio": 2.535
+        },
+        "repeat": {
+          "before_ms": [
+            4015.49,
+            4059.96,
+            4281.78,
+            4083.08,
+            3976.15
+          ],
+          "after_ms": [
+            836.4,
+            804.26,
+            884.31,
+            882.59,
+            889.46
+          ],
+          "ratio": 4.6001
+        },
+        "after_write": {
+          "before_ms": [
+            3969.52
+          ],
+          "after_ms": [
+            1052.07
+          ],
+          "ratio": 3.7731
+        }
+      }
+    }
+  },
+  "measured_date": "2026-12-20",
+  "command": "python -X utf8 scripts/benchmark_workflows.py --samples 5",
+  "method": {
+    "first": "每场景独立新进程，新建并填充 SQLite 后首次操作，1 次，不含启动与造数。",
+    "repeat": "同一服务，5 次中位数。每次浏览器操作使用新上下文。",
+    "after_write": "对符合条件的首条明细加一份，同步增加订单及明细金额并提交，随后操作 1 次。",
+    "forecast": "单菜 14 天回测服务含写库。核对最后运行返回值与详情，去掉 created_at。",
+    "dashboard": "Edge 已登录，从导航至首项含金额、4 个画布且无加载遮罩。核对末次概览、趋势、时段热力和档口前 8。",
+    "mixed": "Edge 登录请求至看板、回测与详情、规则 SSE、周报生成及标题呈现。核对末次周报 Markdown。",
+    "ratio": "改造前中位数除以改造后中位数，由保留两位小数的样本计算。仅比较末次指定业务输出，不能据此推断每次所有接口逐字相同。",
+    "browser": "Windows 本机 Microsoft Edge 无头模式。看板在已登录导航时并行加载页面和汇总，四图首屏直接绘制。",
+    "baseline": "a4f0e51 加 before-refactor.patch。改造前样本沿用 workflows.json 的 before_ms，无需修改源码库来复测。",
+    "isolation": "测试用 SQLite 文件、签名密钥和回环端口均临时生成。未清操作系统页缓存，未计造数、服务启动、模型供应商调用。"
+  }
+}

@@ -11,20 +11,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fastapi.testclient import TestClient
 
 from app.main import app
-
-RESULTS = []
-
-
-def check(name: str, cond: bool, detail: str = "") -> None:
-    RESULTS.append(cond)
-    print(f"[{'PASS' if cond else 'FAIL'}] {name}" + (f"（{detail}）" if detail else ""))
+from scripts.verification import Checks, login_headers
 
 
 def main() -> None:
+    check = Checks()
     with TestClient(app) as client:
-        admin = client.post("/api/auth/login",
-                            json={"username": "admin", "password": "Admin@123"}).json()["data"]["token"]
-        client.headers["Authorization"] = f"Bearer {admin}"
+        client.headers.update(login_headers(client))
 
         # ---- 全量回测：120 菜品 × 3 时段 ----
         resp = client.post("/api/forecast/runs", json={"horizon": 14})
@@ -73,10 +66,9 @@ def main() -> None:
               len([k for k, v in o1["counts"].items() if v > 0]) == 3, str(o1["counts"]))
 
         # ---- 权限与参数校验 ----
-        viewer = client.post("/api/auth/login",
-                             json={"username": "viewer", "password": "Viewer@123"}).json()["data"]["token"]
+        viewer_headers = login_headers(client, "viewer")
         rv = client.post("/api/forecast/runs", json={"dish_id": 1},
-                         headers={"Authorization": f"Bearer {viewer}"})
+                         headers=viewer_headers)
         check("viewer 无法发起预测", rv.status_code == 403 and rv.json()["msg"] == "权限不足")
         bad = client.post("/api/forecast/runs", json={"horizon": 5})
         check("horizon 越界拒绝且 msg 明确",
@@ -86,9 +78,7 @@ def main() -> None:
         check("不存在优化运行 404", missing.status_code == 404
               and missing.json()["msg"] == "优化运行不存在")
 
-    failed = RESULTS.count(False)
-    print(f"\n合计 {len(RESULTS)} 项，失败 {failed} 项")
-    sys.exit(1 if failed else 0)
+    check.finish()
 
 
 if __name__ == "__main__":

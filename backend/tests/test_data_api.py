@@ -1,12 +1,12 @@
 """数据管理接口测试：生成守卫、三类 CSV 导入、错误行报告、权限。"""
-from sqlalchemy import text
+from hypothesis import HealthCheck, example, given, settings
+from hypothesis import strategies as st
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
 
-
-def as_admin(client):
-    token = client.post("/api/auth/login",
-                        json={"username": "admin", "password": "Admin@123"}).json()["data"]["token"]
-    client.headers["Authorization"] = f"Bearer {token}"
-    return client
+from app.models import OperationLog, Review
+from scripts.verification import login_headers
+from tests.factories import catalog
 
 
 def upload(client, kind, content, filename="data.csv"):
@@ -14,8 +14,38 @@ def upload(client, kind, content, filename="data.csv"):
                        files={"file": (filename, content.encode("utf-8"), "text/csv")})
 
 
+@settings(max_examples=9, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(newline=st.sampled_from(["\n", "\r\n", "\r"]), emphasis=st.sampled_from(["", "**", "~~"]))
+@example(newline="\n", emphasis="")
+def test_imported_review_is_plain_text_in_weekly_and_actions_are_audited(client_factory, newline, emphasis):
+    client, engine = client_factory()
+    client.headers.update(login_headers(client))
+    with Session(engine) as db:
+        catalog(db)
+        db.commit()
+    comment = newline.join([f"{emphasis}第一行{emphasis}", "## 意外标题", "![外链](example.png) <b>第二行</b>"])
+    data = ('stall_name,dish_name,rating,content,created_at\n'
+            f'测试档口,菜品1,1,"{comment}",2026-11-06\n')
+    assert upload(client, "reviews", data).json()["data"]["imported"] == 1
+    weekly = client.post("/api/reports/weekly", json={"end": "2026-11-06"}).json()["data"]
+    content = weekly["content_md"]
+    assert "含 CSV 导入记录" in content and "数据为模拟数据" not in content
+    assert "\n## 意外标题" not in content and "![外链]" not in content and "<b>" not in content
+    assert "## 意外标题" in content and content.count("第一行") == 1
+    if emphasis:
+        assert f"{emphasis}第一行" not in content
+    assert r"!\[外链\]" in content and "&lt;b&gt;第二行" in content
+    assert client.get(f"/api/reports/{weekly['id']}").json()["data"] == weekly
+    with Session(engine) as db:
+        assert db.scalar(select(Review.content)) == comment
+        logs = db.scalars(select(OperationLog).order_by(OperationLog.id)).all()
+        assert [(r.action, r.target) for r in logs] == [
+            ("data.import", "reviews"), ("report.generate", f"report:{weekly['id']}")]
+        assert all(r.user_id == 1 and "第一行" not in r.detail for r in logs)
+
+
 def test_generate_on_empty_db(client):
-    as_admin(client)
+    client.headers.update(login_headers(client))
     resp = client.post("/api/data/generate",
                        json={"days": 30, "seed": 42, "end_date": "2026-11-06"})
     assert resp.status_code == 200
@@ -53,25 +83,29 @@ def test_import_dishes_with_error_rows(client_with_data):
     assert found["total"] == 1
 
 
-def test_import_orders_with_duplicate(client_with_data):
-    client, engine = client_with_data
-    content = (
-        "order_no,stall_name,dish_name,quantity,dining_time,channel,people_count\n"
-        "IMP-TEST-1,川湘风味,宫保鸡丁,2,2026-11-01 12:10:00,dine_in,1\n"
-        "IMP-TEST-1,川湘风味,宫保鸡丁,1,2026-11-01 12:20:00,dine_in,1\n"
-    )
+@settings(max_examples=8, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(quantities=st.lists(st.integers(1, 15), min_size=2, max_size=8))
+@example(quantities=[2, 1])
+def test_import_orders_with_duplicate(client_factory, quantities):
+    client, engine = client_factory(1)
+    content = "order_no,stall_name,dish_name,quantity,dining_time,channel,people_count\n" + "".join(
+        f"IMP-TEST-1,川湘风味,宫保鸡丁,{qty},2026-11-01 12:{i:02d}:00,dine_in,1\n"
+        for i, qty in enumerate(quantities))
     resp = upload(client, "orders", content)
     assert resp.status_code == 200
     data = resp.json()["data"]
-    assert data["imported"] == 1 and data["error_count"] == 1
-    assert "订单号重复" in data["errors"][0]["msg"]
+    assert data["imported"] == 1 and data["error_count"] == len(quantities) - 1
+    assert [row["row"] for row in data["errors"]] == list(range(3, len(quantities) + 2))
+    assert all("订单号重复" in row["msg"] for row in data["errors"])
+    retried = upload(client, "orders", content).json()["data"]
+    assert retried["imported"] == 0 and retried["error_count"] == len(quantities)
     with engine.connect() as conn:
         count = conn.execute(text(
             "SELECT COUNT(*) FROM orders WHERE order_no='IMP-TEST-1'")).scalar()
         item = conn.execute(text(
             "SELECT oi.quantity FROM order_item oi JOIN orders o ON oi.order_id=o.id "
             "WHERE o.order_no='IMP-TEST-1'")).scalar()
-    assert count == 1 and item == 2
+    assert count == 1 and item == quantities[0]
 
 
 def test_import_reviews_derives_sentiment(client_with_data):
@@ -111,7 +145,7 @@ def test_import_forbidden_for_viewer(client_with_data):
 
 
 def test_template_download_and_bad_kind(client):
-    as_admin(client)
+    client.headers.update(login_headers(client))
     ok_resp = client.get("/api/data/templates/dishes")
     assert ok_resp.status_code == 200
     assert ok_resp.text.startswith("stall_name,name,category,price,cost")

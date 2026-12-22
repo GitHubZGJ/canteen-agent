@@ -1,9 +1,10 @@
-"""智能体业务工具：8 个，读多写一（仅创建建议草稿）。"""
+"""经营查询、分析运行、报告和建议工单工具。"""
 from datetime import date
-from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, FiniteFloat
 
+from app.schemas.common import RecordId
+from app.schemas.suggestions import SuggestionCreate, SuggestionType
 from app.services import (
     analysis_service,
     dashboard_service,
@@ -41,18 +42,19 @@ def analyze_portfolio(db, user, start=None, end=None):
 
 
 class ForecastArgs(BaseModel):
-    dish_id: int | None = Field(default=None, description="菜品 id；缺省返回最近一次运行摘要")
+    dish_id: RecordId | None = Field(default=None, description="菜品 id；缺省返回最近一次运行摘要")
     horizon: int = Field(default=14, ge=7, le=28, description="回测天数")
 
 
-@tool("forecast_demand", "备餐量预测：按菜品回测 Holt-Winters 与基线误差并给出备餐建议；不指定菜品时返回最近一次运行摘要", ForecastArgs)
+@tool("forecast_demand", "备餐量预测：按菜品回测 Holt-Winters 与基线误差并给出备餐建议；不指定菜品时返回最近一次运行摘要",
+      ForecastArgs, write=lambda args: args.dish_id is not None)
 def forecast_demand(db, user, dish_id=None, horizon=14):
     if dish_id is None:
         runs = forecast_service.list_runs(db, limit=1)
         if not runs:
             return {"hint": "尚未发起过预测。请指定菜品 id（可通过菜品接口或分析结论获取）后再回测。"}
         return {"latest_run": runs[0], "hint": "如需重新回测请提供 dish_id。"}
-    run = forecast_service.run_forecast(db, dish_id, horizon, 1.1)
+    run = forecast_service.run_forecast(db, dish_id, horizon, 1.1, user=user)
     return {"run_id": run["run_id"], "metrics": run["metrics"],
             "fallback_count": run["fallback_count"],
             "total_estimated_saving": run["total_estimated_saving"],
@@ -60,13 +62,13 @@ def forecast_demand(db, user, dish_id=None, horizon=14):
 
 
 class OptimizeArgs(BaseModel):
-    weights: dict[str, float] | None = Field(
+    weights: dict[str, FiniteFloat] | None = Field(
         default=None, description="权重：margin/satisfaction/nutrition/waste，缺省 0.4/0.3/0.15/0.15")
 
 
-@tool("optimize_menu", "多目标菜单优化：按毛利、满意度、营养、低浪费加权打分，输出推广/保留/汰换建议", OptimizeArgs)
+@tool("optimize_menu", "发起并保存菜单优化，按毛利、满意度、营养、低浪费加权打分", OptimizeArgs, write=True)
 def optimize_menu(db, user, weights=None):
-    run = optimization_service.run_optimization(db, weights, [], 30)
+    run = optimization_service.run_optimization(db, weights, [], 30, user=user)
     promoted = [d for d in run["dishes"] if d["action"] == "推广"][:3]
     removed = [d for d in run["dishes"] if d["action"] == "汰换"][:3]
     return {"run_id": run["run_id"], "period": run["period"], "counts": run["counts"],
@@ -98,15 +100,11 @@ def detect_waste(db, user, start=None, end=None):
             "by_reason": data["by_reason"]}
 
 
-class SuggestionArgs(BaseModel):
-    type: Literal["menu_change", "forecast_adjust", "promotion", "other"] = Field(
-        description="建议类型：菜单调整/备餐调整/推广/其他")
-    title: str = Field(min_length=2, max_length=120, description="建议标题")
-    content: dict = Field(default_factory=dict, description="建议内容，如菜品 id、依据与动作")
-    run_id: int | None = Field(default=None, description="关联的优化运行 id")
+class SuggestionArgs(SuggestionCreate):
+    type: SuggestionType = Field(description="建议类型：菜单调整/备餐调整/推广/其他")
 
 
-@tool("create_suggestion", "创建建议工单草稿（唯一写操作；需人工审批后才生效）", SuggestionArgs, write=True)
+@tool("create_suggestion", "创建建议工单草稿，需人工审批后才生效", SuggestionArgs, write=True)
 def create_suggestion(db, user, type, title, content, run_id=None):
     data = suggestion_service.create_suggestion(db, user, type, title, content, run_id)
     return {"suggestion_id": data["id"], "status": data["status"],
@@ -118,8 +116,8 @@ class ReportArgs(BaseModel):
     end: date | None = Field(default=None, description="截止日期 YYYY-MM-DD，缺省为数据最大日期")
 
 
-@tool("generate_report", "生成经营周报：核心指标、排行、预警、工单进展与负面评价摘录", ReportArgs)
+@tool("generate_report", "生成并保存经营周报：核心指标、排行、预警、工单进展与负面评价摘录", ReportArgs, write=True)
 def generate_report(db, user, days=7, end=None):
-    report = report_service.generate_weekly(db, end, days)
+    report = report_service.generate_weekly(db, end, days, user=user)
     return {"report_id": report["id"], "period": report["period"],
             "content_md": report["content_md"]}

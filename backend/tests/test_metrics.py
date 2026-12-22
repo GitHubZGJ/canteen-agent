@@ -1,4 +1,7 @@
 """指标口径手算夹具验证。"""
+from hypothesis import example, given, settings
+from hypothesis import strategies as st
+
 from app.analytics.metrics import compute_kpis, with_delta
 
 
@@ -30,3 +33,20 @@ def test_with_delta():
 def test_with_delta_zero_base():
     out = with_delta({"revenue": 100.0}, {"revenue": 0})
     assert out["revenue"]["delta"] is None
+
+
+@settings(max_examples=40)
+@given(orders=st.integers(0, 1000), price=st.integers(1, 500), served=st.integers(0, 1000),
+       wasted=st.integers(0, 500), ratings=st.lists(st.integers(1, 5), max_size=10), scale=st.integers(1, 99))
+@example(orders=0, price=1, served=0, wasted=0, ratings=[], scale=7)
+def test_kpi_ratios_are_scale_invariant_and_missing_values_stay_undefined(
+        orders, price, served, wasted, ratings, scale):
+    inputs = (orders * price, orders, orders * (price - 1), served + wasted, wasted, sum(ratings), len(ratings))
+    base = compute_kpis(*inputs)
+    larger = compute_kpis(*(n * scale for n in inputs))
+    for metric in ("avg_value", "gross_margin", "waste_rate", "satisfaction"):
+        assert base[metric] == larger[metric]
+    assert (base["satisfaction"] is None) == (not ratings)
+    for key, row in with_delta(larger, base).items():
+        expected = None if not base[key] else scale - 1 if key in ("revenue", "orders") else 0
+        assert row["delta"] == expected

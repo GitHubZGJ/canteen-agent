@@ -1,258 +1,96 @@
-# 架构设计
+# 校园食堂智能体架构
 
-## 简介
+本项目是一套面向食堂经理的模块化单体。业务主线从订单和评价出发，经经营分析、备餐回测或菜单优化形成建议，经理决定是否执行，最后查看前后指标和周报。演示使用程序生成的经营数据。部署命令见[部署手册](deployment.md)，实测结果和故障证据见[交接报告](handover.md)。
 
-本文档是《面向校园食堂经营的就餐数据分析与菜品优化智能体设计与实现》的技术架构设计，与 [项目规划](project-plan.md) 配套。读者是开发者本人，用于指导实现与面试讲解。文档先于代码冻结，实现期间如需偏离，先改文档再改代码。
+## Windows 桌面入口
 
-## 总体架构
+[桌面宿主](../desktop/host/Program.cs)按数据目录限定单实例，拉起本机服务并在关窗时回收。示例食堂从随包的模拟库创建，个人工作区从空库开始。两者的订单、历史和连接各自独立。[服务端入口](../desktop/server.py)在业务路由外核对请求来源，加入桌面会话、状态和在线备份接口。桌面模式授予当前 Windows 账户本机管理员角色，供单人使用。多人访问应使用下方 Web 登录流程。
 
-系统采用前后端分离的模块化单体：后端单进程部署，内部模块边界清晰；不拆微服务，降低部署与讲解成本。
+两种界面共用[对话逻辑](../frontend/src/useConversation.ts)和工具记录。首次导入菜品可以显式指定 `canteen_name`，系统仅为合法菜品行创建缺少的食堂和档口。重名、跨食堂冲突和非法金额会作为行级错误，数据库约束失败则整个事务回滚。[建档回归](../backend/tests/test_catalog_bootstrap.py) · [桌面安装、配置与备份](desktop.md)
 
-```text
-┌────────────────────────────────────────────────────┐
-│ 前端 SPA：看板 / 分析 / 预测 / 工单 / 对话 / 报告      │
-│ Vue 3 + TypeScript + Element Plus + ECharts         │
-└───────────────────────┬────────────────────────────┘
-                        │ REST + SSE（JWT 鉴权）
-┌───────────────────────▼────────────────────────────┐
-│ API 层：路由自动发现、统一响应、参数校验、角色鉴权     │
-├────────────────────────────────────────────────────┤
-│ 服务层：领域逻辑、工单状态机、报告生成、操作审计       │
-├──────────────┬───────────────────┬─────────────────┤
-│ 智能体编排    │ 分析引擎           │ 预测与优化       │
-│ 计划-执行循环 │ 指标/四象限/预警   │ 预测/多目标打分  │
-├──────────────┴───────────────────┴─────────────────┤
-│ 工具层：8 个注册工具，schema 校验、权限与审计          │
-├────────────────────────────────────────────────────┤
-│ 数据层：SQLAlchemy 2 + Alembic（SQLite / PostgreSQL） │
-└────────────────────────────────────────────────────┘
-外部依赖：OpenAI 兼容 LLM API（可选，无 Key 走规则降级）
-```
-
-依赖方向自上而下：API 层调用服务层，服务层调用分析引擎与工具层，智能体只能通过工具层触达数据。分析引擎是纯函数，不访问数据库，便于单测与讲解。
-
-## 目录结构
+## 从页面到数据库
 
 ```text
-canteen-agent/
-├── backend/
-│   ├── app/
-│   │   ├── api/            # 路由模块，自动发现
-│   │   ├── core/           # 配置、安全、统一响应、异常
-│   │   ├── models/         # SQLAlchemy ORM
-│   │   ├── schemas/        # Pydantic 入参与出参
-│   │   ├── services/       # 领域逻辑与工单状态机
-│   │   ├── analytics/      # 指标、四象限、预测、优化（纯函数）
-│   │   ├── agent/          # 编排器、LLM 适配、规则降级
-│   │   ├── tools/          # 智能体工具注册表
-│   │   └── reports/        # 周报生成
-│   ├── alembic/            # 数据库迁移
-│   ├── tests/              # pytest 单元与集成测试
-│   └── scripts/            # 数据生成、启动、验证脚本
-├── frontend/
-│   └── src/
-│       ├── api/            # axios 封装与类型定义
-│       ├── views/          # 页面
-│       ├── components/     # ChartPanel 等封装
-│       ├── stores/         # Pinia
-│       └── router/
-├── data/                   # 模拟数据与导入模板（进仓库）
-├── docs/                   # 中文文档与模块一页纸
-├── docker-compose.yml
-├── .env.example
-├── .github/workflows/ci.yml
-├── README.md
-└── LICENSE
+Vue 路由、Pinia 登录态与日期范围
+    ├─ Axios → JSON API → 参数模型、JWT、角色校验 → 领域服务
+    └─ fetch → POST 事件流 → 规则规划器或兼容模型 → 工具注册表 → 领域服务
+                                                    ↓
+                            SQLAlchemy 查询、pandas 数据帧与纯计算函数
+                                                    ↓
+                SQLite 订单、菜单、评价、浪费 → 汇总视图、回测点、工单、审计
 ```
 
-## 后端模块职责
+- [应用入口](../backend/app/main.py) 在生命周期内检查签名密钥，升级数据库，按配置决定是否给空用户表播种。路由通过 [include_routers](../backend/app/api/__init__.py) 发现。启动失败应先看配置与迁移错误。
+- [前端入口](../frontend/src/main.ts) 注册 Vue、Pinia 和路由。登录之外有八个业务页面，导航定义见 [router/index.ts](../frontend/src/router/index.ts)。路由守卫仅判断本地登录态，后端重新校验令牌并查询当前用户角色。
+- [HTTP 层](../frontend/src/api/http.ts) 解包 `{code, msg, data}`，401 只清除对应旧令牌。SSE 走 [fetch 读取器](../frontend/src/api/agentStream.ts)，支持分片、多字节文本和无尾部空行的最后一帧。切换账号时其他标签页重新加载。
+- [数据模型](../backend/app/models) 共 21 张业务表，含经营库来源和数据集代次。Alembic 版本表、SQLite 分析版本表、变更日表、两张汇总表和两个视图另行管理。已验证的部署组合为 SQLite 与单个 Uvicorn 工作进程。
 
-| 模块 | 职责 | 关键约束 |
+## 接口和权限
+
+接口统一使用 `/api` 前缀。精确请求结构可在本机 `/docs` 查看。下表中的路径省略该前缀。
+
+| 范围 | 读取 | 写入与约束 |
 | --- | --- | --- |
-| api | 参数校验、调用服务、组装响应 | 不写业务逻辑 |
-| core | 配置、JWT、统一响应、全局异常 | 配置只读 `.env` |
-| services | 领域逻辑、事务、工单状态机 | 唯一允许开启事务的层 |
-| analytics | 指标口径、四象限、预测、优化 | 纯函数，输入 DataFrame 输出结果 |
-| agent | 编排循环、LLM 适配、降级 | 不直接访问数据库 |
-| tools | 工具注册、schema 校验、审计 | 智能体触达数据的唯一入口 |
-| reports | 周报组装 | 只读服务层接口 |
+| 健康与登录 | `GET /health` 公开，`GET /auth/me` 需认证 | `POST /auth/login` 返回令牌和用户摘要 |
+| 看板、菜品 | `/dashboard/summary` 及 overview、trend、ranking、heatmap，`/dishes`、options、单品 analysis | 登录用户可读 |
+| 分析 | `/analysis/summary` 及 portfolio、waste、reviews、nutrition | 四个标签页的整包来自同一快照 |
+| 数据 | `/data/templates/{kind}` | 经理或管理员可生成、导入、按订单号查询并更正就餐时间 |
+| 预测、优化 | `/forecast/runs`、`/optimization/runs` 列表及详情 | 经理或管理员发起运行，每次独立留痕 |
+| 助手 | `/agent/sessions` 及所属会话 messages | 登录用户只能访问自己的会话，工具单独校验角色 |
+| 工单 | `/suggestions` 列表及详情 | 经理或管理员可对当前数据集创建、审批、登记执行、评估 |
+| 报告 | `/reports` 列表及详情 | 经理或管理员可生成 `/reports/weekly` |
 
-路由自动发现：`app/api/` 下每个模块暴露 `router`，启动时用 `pkgutil` 扫描注册，新增模块零改动接线。
+[错误协议](../backend/app/core/exceptions.py) 中 1001 表示参数或状态不允许，1002 表示资源不存在，2001 表示未通过认证，2002 表示权限不足，3001 表示登录信息错误，3002 表示登录限流，5000 表示未处理的内部错误。会话忙返回 HTTP 409，登录限流返回 429。流开始后的失败通过 `error` 帧提示。
 
-## 数据库设计
+### 登录与会话
 
-### 表分组
+[认证服务](../backend/app/services/auth_service.py) 以 bcrypt 验密，对未知账号也执行校验。每个账号在 60 秒内最多保留 8 次失败或仍在进行的尝试，成功释放名额。进程最多记住 2,048 个账号，重启或淘汰会丢失记录。当前约束用于单进程演示，不能替代网关的全局流量控制。[OWASP 登录限流说明](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html#login-throttling)
 
-| 分组 | 表 | 说明 |
-| --- | --- | --- |
-| 主数据 | user、canteen、stall、dish | 用户、食堂、档口、菜品（含成本与营养 JSON） |
-| 经营事实 | orders、order_item、review、waste_record | 订单、明细、评价、浪费记录 |
-| 分析结果 | forecast_run、forecast_result、optimization_run | 预测与优化留痕，参数与误差可追溯 |
-| 决策闭环 | suggestion、suggestion_event、suggestion_effect | 工单、状态流转事件、效果归因 |
-| 智能体审计 | agent_session、agent_message、tool_call_log | 会话、消息、工具调用日志 |
-| 系统 | report、operation_log | 周报、操作日志 |
+JWT 的 `sub` 是用户编号，`exp` 是到期时间，`sv` 是会话版本。旧库升级时已有用户以 0 开始，旧令牌缺少 `sv` 时按 0 校验。新建 ORM 账号使用随机起始版本。改密与递增版本在同一事务完成，SQLite 触发器覆盖其他连接对密码摘要的更新。登录后的每次请求都核对当前版本。改密不影响其他账号。[改密脚本](../backend/scripts/set_password.py) · [会话检查](../backend/app/core/deps.py) · [认证回归](../backend/tests/test_auth.py)
 
-### 关键关系与索引
+## 数据流和一致性
 
-- dish 属于 stall，stall 属于 canteen；order_item 关联 orders 与 dish；review 可选关联订单与菜品。
-- suggestion 可关联 optimization_run；suggestion_event 记录每次状态迁移；suggestion_effect 按指标存前后值。
-- forecast_result 含 dish_id 与 slot，按菜品 × 时段 × 日期存预测值与上下界。
-- 索引：`orders(dining_time)`、`order_item(dish_id)`、`waste_record(stall_id, date)`、`suggestion(status)`。
-- 菜品营养存 `nutrition_json`（热量、蛋白质、脂肪、碳水），由生成器按食材估算并标注模拟口径。
+1. [模拟生成服务](../backend/app/services/simulation.py) 供 HTTP 和[命令行](../backend/scripts/generate_data.py) 共用。固定日期、天数和种子后，按累计权重抽样，每批最多 5,000 笔订单，分批写入、整批提交。SQLite 批量返回主键时按集合核对，兼容分支在驱动能提供可靠行数时核对写入量。导入走 [data_service](../backend/app/services/data_service.py)，按档口名定位档口，按档口和菜名定位菜品。重名歧义会报错。结构错误整批拒绝，合法文件中的错误行单独报告。单个订单导入行对应一笔订单和一个明细，重复订单号不会自动合并成多菜订单。
+2. [SQLite 汇总](../backend/app/core/sales_rollup.py) 将明细金额转为整数分，按日、档口、菜品、餐段汇总销量和金额，另按日、小时汇总订单数与金额。小时表用左连接计数，保留没有明细的订单。生成和订单导入在写事务内刷新汇总。重建先开启 SQLite 写事务，再延迟外键检查到提交时，并比较重建前后历史回测引用的菜品、档口和食堂身份。编号失配或变成其他菜品时整批回滚。
+3. 外部连接写入时，触发器登记旧日期和新日期。读取视图时只合并未变化日期的汇总与变化日期的原始计算结果。`INSERT OR REPLACE` 和 `UPDATE OR REPLACE` 还要登记被隐式删除的冲突行所属日期。可对照 [SQLite 冲突处理说明](https://www.sqlite.org/lang_conflict.html) 和 [SQL 对账测试](../backend/tests/test_sales_rollup.py)。
+4. [分析缓存](../backend/app/core/analytics_cache.py) 由七张来源表的触发器更新 16 字节版本标记。键含引擎、函数、版本和参数。在同一读取快照内获取版本和数据，命中时反序列化新对象。最多 32 项，每项上限 1,000,000 字节。大结果不进入该缓存。全局版本会让无关菜品变更也触发重算。
+5. [周报](../backend/app/services/report_service.py)、[分析整包](../backend/app/services/analysis_service.py) 和[菜单优化](../backend/app/services/optimization_service.py) 的多次查询共享快照。趋势、热力、工单列表与详情、回测详情、会话历史也按一次读取固定快照，工单和会话不放入分析缓存。周报中的工单状态按生成时全库统计，其他经营指标按所选日期计算。负面评价等外部文本在写入 Markdown 前按行转义，网页再用 DOMPurify 净化。导出文件保留原始周报正文。
+6. [迁移入口](../backend/app/core/migrations.py) 对无版本标记的 SQLite 库建立内存参考库，比较已知结构、外键、索引、检查约束、视图和触发器。未知结构拒绝接管。已标记的库走 Alembic 版本链，升级前仍需备份。迁移期间不要同时运行多个实例。
 
-### 迁移与方言
+## 指标与算法口径
 
-Alembic 版本化迁移，启动时执行 `upgrade head`。默认 SQLite 开 WAL（预写日志）模式支撑并发读；`DATABASE_URL` 切到 PostgreSQL 时代码零改动，JSON 字段用 SQLAlchemy 通用 JSON 类型。
+周报标注来自 [dataset_origin](../backend/app/models/system.py)。模拟生成成功时记录种子、天数与截止日，CSV 有成功行时记录最近一次导入的类型与行数。该记录与经营数据一起提交。老库没有来源记录时标为待确认。它描述通过本项目写入的当前数据集，不能识别绕过应用的外部写入，也不能证明每一行的来源。已归档正文保持不变。
 
-## API 设计
-
-### 约定
-
-- 统一响应 `{code, msg, data}`，沿用 Result 约定；业务失败抛 BizException，由全局处理器转换。
-- 鉴权用 JWT（JSON Web Token）Bearer；角色控制用 `require_role` 依赖；分页参数 `page`、`page_size`。
-- 错误码分段：`0` 成功；`1xxx` 参数错误；`2xxx` 认证与权限；`3xxx` 业务错误；`5xxx` 系统错误。
-
-### 端点清单
-
-| 分组 | 端点 | 说明 |
-| --- | --- | --- |
-| 认证 | POST /api/auth/login、GET /api/auth/me | 登录、当前用户 |
-| 看板 | GET /api/dashboard/overview、/trend、/ranking、/heatmap | 核心指标、趋势、档口排行、时段热力 |
-| 菜品 | GET /api/dishes、/api/dishes/options、/api/dishes/{id}/analysis | 列表、下拉选项、单品分析 |
-| 分析 | GET /api/analysis/portfolio、/waste、/reviews、/nutrition | 四象限、浪费、评价、营养 |
-| 预测 | POST /api/forecast/runs、GET /api/forecast/runs、GET /api/forecast/runs/{id} | 发起预测、运行列表、结果与误差 |
-| 优化 | POST /api/optimization/runs、GET /api/optimization/runs、GET /api/optimization/runs/{id} | 发起优化、运行列表、打分详情 |
-| 工单 | GET/POST /api/suggestions、POST /api/suggestions/{id}/review、/execute、/evaluate | 闭环全部动作 |
-| 智能体 | GET/POST /api/agent/sessions、POST /api/agent/sessions/{id}/messages | 会话管理；发消息返回 SSE（服务器推送事件）流 |
-| 报告 | POST /api/reports/weekly、GET /api/reports、GET /api/reports/{id} | 生成、列表与详情 |
-| 数据 | POST /api/data/generate、POST /api/data/import、GET /api/data/templates/{kind} | 生成模拟数据、CSV 导入、模板下载 |
-| 系统 | GET /api/system/logs、GET/POST /api/system/users | 操作日志、用户管理（admin） |
-
-SSE 事件类型：`message`（文本增量）、`tool_call`（工具名与状态）、`done`、`error`。前端用 fetch 读流，过程可视。
-
-## 智能体架构
-
-### 编排循环
-
-编排器驱动大语言模型（LLM）执行「计划-执行」循环：理解意图 → 生成工具计划 → 逐步调用并观察 → 汇总答复。单轮最多 8 步，每步写 tool_call_log；超步数强制收尾并说明，防止死循环。
-
-### LLM 适配与降级
-
-Provider 接口只暴露 `chat(messages, tools)`，有两个实现。
-
-- OpenAICompatProvider：`LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL` 来自 `.env`，兼容智谱、DeepSeek、通义千问等；httpx 客户端 `trust_env=False` 直连，规避本机畸形代理变量。
-- RuleBasedProvider：关键词意图识别映射到固定工具序列，覆盖「看指标、菜品分析、预测、优化、生成建议、出周报」六类高频意图。
-
-会话创建时可指定模式：`auto`（有 Key 走大模型，无 Key 走规则）或 `rule`（强制规则）。大模型调用异常时当轮自动降级规则并标记 `fallback` 事件，保证对话始终可用。
-
-启动时探测 Key，无 Key 自动降级，会话记录 `mode` 字段，前端明确标注「规则模式」。两种模式共用工具层，业务结果一致。
-
-### 工具清单
-
-| 工具 | 功能 | 读/写 |
-| --- | --- | --- |
-| query_metrics | 查询经营指标与时段对比 | 读 |
-| analyze_portfolio | 菜品四象限与 ABC 分类 | 读 |
-| forecast_demand | 指定菜品则回测该菜品；未指定时返回最近一次运行摘要并提示 | 读（留痕） |
-| optimize_menu | 多目标菜单优化 | 读（留痕） |
-| analyze_reviews | 评价标签与满意度分析 | 读 |
-| detect_waste | 浪费风险预警 | 读 |
-| create_suggestion | 创建建议工单草稿 | 写 |
-| generate_report | 生成经营周报 | 读（留痕） |
-
-### 安全与审计
-
-- 入参用 Pydantic schema 校验，非法参数直接拒绝；查询全部走预定义参数化查询，不让模型生成自由 SQL。
-- 写操作只有 create_suggestion，且只能建草稿；审批与执行必须由人在界面完成，模型无权直接改经营数据。
-- 评价等外部文本作为数据传入并加分隔标记，降低提示注入风险；工具结果截断到约定长度。
-- 每次调用记录工具名、入参、结果摘要、耗时与状态，前端可展开追溯。
-
-## 分析与算法设计
-
-### 指标口径
-
-| 指标 | 口径 |
+| 项目 | 计算方式与边界 |
 | --- | --- |
-| 营收 | `sum(order_item.amount)`，按自然日聚合 |
-| 客单价 | 营收 / 订单数 |
-| 毛利率 | `(收入 - 成本) / 收入`，成本取菜品成本卡 |
-| 浪费率 | 浪费量 / 备餐量，按菜品与日期聚合 |
-| 满意度 | 评价评分均值，辅以标签频次 |
-| 滞销 | 连续 7 天日销量低于档口均值的 20% |
+| 统计区间 | 默认以最新订单日期结束，取最近 30 个自然日。日期两端均包含，单次查询最多 3,660 天。经营时区默认 Asia/Shanghai |
+| 营收和客单价 | 营收按订单明细金额求和。客单价除以订单数，订单数不等于就餐人数。成本使用当前菜品成本乘历史销量，未保存逐单成本快照 |
+| 毛利率、浪费率、满意度 | 毛利率为毛利除以营收，浪费率为浪费份数除以备餐份数。零分母时两者返回 0。满意度为评分均值，无评价时缺省。环比基期为零或缺失时不显示百分比 |
+| 餐段 | 早餐 07–10、午餐 11–14、晚餐 17–20，均含开始小时且不含结束小时。其余时段进入看板的“其他”，回测只含前三类 |
+| 组合和预警 | 销量、毛利率分别以中位数切分四象限。ABC 按营收降序，以加入当前菜品前的累计分值比较 70% 和 90% 阈值。滞销要求连续 7 天低于档口当日菜均销量的 20%。浪费预警要求备餐至少 50 份且浪费率大于 15% |
+| 回测 | 固定起点留出最后 7–28 天，缺日补零，训练期至少 28 天。有效销量日不足 28 或总销量不足 50 时按档口同餐段日均量分摊。其余尝试周季节 Holt-Winters，数值拟合失败回退到季节朴素基线 |
+| 误差和备餐 | MAE 使用全部观测，MAPE 排除实际为零的点。模型和基线在相同可拟合序列上比较。建议备餐向上取整，安全系数 1.0–1.5。上下带取训练期同星期销量差标准差的 1.96 倍，覆盖率待验证 |
+| 菜单优化 | 毛利、满意度、营养、低浪费四项做 min-max，默认权重 0.4、0.3、0.15、0.15。得分相同时按菜品编号排序。顶部约 20% 推广，底部约 20% 从低分起选择，保护指定菜品，每个档口至少保留 10 道，原不足 10 道则不汰换 |
 
-口径集中在 analytics 模块一处定义，看板、工具、周报共用，避免数出多门。接口默认区间锚定数据最大日期（往前 30 天），不用系统当天，保证模拟数据开箱有数。
+实现见 [metrics](../backend/app/analytics/metrics.py)、[portfolio](../backend/app/analytics/portfolio.py)、[waste](../backend/app/analytics/waste.py)、[forecast_service](../backend/app/services/forecast_service.py) 和 [optimization](../backend/app/analytics/optimization.py)。新回测点保存当时实际销量。新运行还保存菜品、档口、食堂身份和数据集代次。未切换数据集时，旧点没有实际量可按当前订单回算并标明数量。归档记录缺失实际量时保留缺失，不从新数据集补算。无法确定菜品归属的旧点单独计数。拟合缓存最多 512 条，键含完整训练序列和预测期，每次发起仍会新增运行与结果。
 
-### 菜品组合分析
+## 数据集与历史记录
 
-以销量中位数和毛利率中位数切四象限：明星（双高）、金牛（高毛利低销量）、问题（高销量低毛利）、瘦狗（双低）。ABC 分类按营收贡献累计占比 70%、20%、10% 切分。滞销与浪费预警按上述口径每日计算。
+[数据集服务](../backend/app/services/dataset.py)区分日常修改和清空重建。回测和优化在读取快照中取得分析版本与数据集代次，保存前取得 SQLite 写锁并复核。计算期间经营数据变化时返回 HTTP 409，业务结果与成功日志都不会提交。清空重建和代次递增在同一事务内。旧工单只能查阅，当前周报排除这些工单。正常的增量导入不会让现有工单失去评估资格。
 
-### 备餐量预测
+[导入服务](../backend/app/services/data_service.py)逐行拒绝未来的就餐日期。更正时校验原订单号、主键、时间和数据集代次，更新新旧日期汇总并保留操作日志。评价优先使用稳定的 `review_id` 去重，缺少编号时使用标准化内容及同批次出现次数。现有历史重复项保留，避免误删。
 
-- 基线：季节朴素法，取上周同日同时段销量。
-- 模型：霍尔特-温特斯（Holt-Winters）三次指数平滑，statsmodels 实现，加法季节，按菜品聚合到日 × 时段。
-- 回测：留出最后 14 天，输出 MAE（平均绝对误差）与 MAPE（平均绝对百分比误差）；有效天数不足 28 或总量不足 50 的菜品回退到档口均值并标注。
-- 预测区间：按回测残差标准差的 ±1.96σ 给出上下界，下界截断到 0。
-- 备餐建议：预测量 × 安全系数（默认 1.1），对比历史浪费测算可节约量。
+## 智能体与工单
 
-### 菜单优化
+[编排器](../backend/app/agent/engine.py) 支持规则与 OpenAI 兼容模型。[本轮指令](../backend/app/agent/intent.py)限定可写的工具与回测菜品。查询区间和报告天数以明确的用户输入为准，规则与模型复用同一校验，含糊区间会要求补全。模型出错时只回放已完成的结果或退回只读查询。规则一般最多选择 3 个工具。模型使用最近 10 条消息，每轮实际工具调用数受 `AGENT_MAX_STEPS` 限制。模型重复发出相同写入时，按校验后的参数去重。模型、规则和 HTTP 都复用同一批领域服务。
 
-多目标加权打分：`score = w1·毛利 + w2·满意度 + w3·营养均衡 + w4·(1 - 浪费率)`，各指标先归一化，权重默认 0.4、0.3、0.15、0.15 且可调。约束包括保底菜品与档口供应上限；按打分排序产出汰换、保留、推广建议。算法手写、固定种子，结果可复现，每一步可解释。
+| 工具 | 行为 |
+| --- | --- |
+| `query_metrics`、`analyze_portfolio`、`analyze_reviews`、`detect_waste` | 查询经营指标、组合、评价、浪费 |
+| `forecast_demand` | 未指定菜品时查最近一次结果，用户明确指定菜品且工具编号一致时可按写权限新建回测 |
+| `optimize_menu`、`generate_report` | 分别保存优化运行和周报，需写权限 |
+| `create_suggestion` | 仅创建待审批草稿，需写权限 |
 
-### 效果归因
+[工具注册表](../backend/app/tools/registry.py) 禁止未知字段并校验权限。工具执行前和返回后均复核本轮账号、角色与会话版本，等待期间降权或改密会停止该轮并记录失败。每次工具的业务写入、审计和可恢复答复一并提交，再发送成功结果事件。后续模型异常时已有成功写入不会重放。提交边界是单个工具，多工具中途失败时前面的成功记录会保留。相同会话的并发保护只在同一进程生效。
 
-工单执行后进入评估期（默认 14 天），对比执行前后等长窗口的销量、毛利与浪费率，写入 suggestion_effect。复盘明确标注「前后对比，非严格因果」，避免过度宣称。评估窗口按实际可用天数计算并在复盘中标注，演示数据可立即评估。
-
-## 前端架构
-
-| 路由 | 页面 | 要点 |
-| --- | --- | --- |
-| /login | 登录 | JWT 存 localStorage，过期重新登录 |
-| /dashboard | 经营大屏 | 指标卡、趋势图、时段热力、排行 |
-| /dishes | 菜品分析 | 四象限散点、ABC 表、滞销预警 |
-| /forecast | 预测备餐 | 发起预测、区间图、误差对比 |
-| /optimization | 菜单优化 | 权重调整、保底选择、打分与动作 |
-| /suggestions | 建议工单 | 状态看板、审批、执行登记、归因图 |
-| /agent | 智能体对话 | SSE 流式、工具调用过程展开 |
-| /reports | 报告中心 | 周报预览与导出 |
-| /data | 数据管理 | 生成模拟数据、CSV 导入 |
-| /system | 系统管理 | 用户与日志（admin） |
-
-API 层统一 axios 封装，类型集中在 `api/types.ts`；图表统一走 ChartPanel.vue 封装 ECharts；状态用 Pinia（auth、app 两个 store）。除登录页外，全部路由由守卫校验 JWT 与角色。
-
-## 数据流
-
-模拟生成或 CSV 导入 → 校验入库 → 服务层按口径聚合 → 看板与分析页展示；智能体经工具层走同一套口径。
-
-建议工单从分析结果诞生，经人工审批与执行登记，评估期结束后归因归档，周报自动引用工单进展。MVP（最小可行产品）阶段直接 SQL 聚合加索引；数据量超预期再引入日汇总表，届时补一条 ADR。
-
-## 安全设计
-
-- 密码用 bcrypt 哈希；JWT 有效期 24 小时，登录接口限速。
-- 角色三级：admin、manager、viewer；工具写权限与工单审批分离。
-- 密钥只存 `.env`，不进仓库不进数据库；CORS（跨域资源共享）白名单；操作日志覆盖全部写动作。
-- CI 跑 gitleaks 密钥扫描，提交前本地再扫一次。
-
-## 部署与运行
-
-本地开发：后端虚拟环境与依赖全部装在 `backend/.venv` 与项目目录内；前端依赖在项目 `node_modules`；`scripts/` 提供启动与验证脚本。Docker Compose 起 backend、frontend（nginx）两个服务，可选加 PostgreSQL。
-
-| 环境变量 | 说明 | 默认 |
-| --- | --- | --- |
-| DATABASE_URL | 数据库连接 | SQLite（项目内文件） |
-| JWT_SECRET | 签名密钥 | 无，必填 |
-| LLM_BASE_URL / LLM_API_KEY / LLM_MODEL | 大模型接入 | 空，自动降级 |
-| AGENT_MAX_STEPS | 单轮最大工具步数 | 8 |
-
-## 关键设计决策
-
-| 决策 | 选择 | 理由与放弃方案 |
-| --- | --- | --- |
-| 架构形态 | 模块化单体 | 单人项目易部署易讲解；放弃微服务 |
-| 默认数据库 | SQLite | 零配置克隆即跑；PostgreSQL 留扩展口 |
-| 无 Key 策略 | 规则降级 | 保证可运行与可测试；放弃强依赖外部 API |
-| 建议落地 | 人工审批工单 | 模型不直改经营数据，安全且形成闭环 |
-| 优化算法 | 手写加权打分 | 可解释可复现；放弃黑盒求解器 |
-| 模型权重 | 不依赖模型权重下载 | 本机 Hugging Face 不可达；放弃本地 embedding 模型 |
-| 前端语言 | TypeScript | 类型即文档，利于讲解；放弃纯 JS |
-
-实现时每个模块补一页纸说明放 `docs/modules/`，关键偏离补 ADR，保证代码本人能讲清。
+[工单状态机](../backend/app/services/suggestion_service.py) 通过带原状态条件的更新竞争一次迁移。路径为 `draft → approved → in_progress → evaluating → closed`，也可 `draft → rejected`。评估把最后两步放在同一事务内。执行日期晚于订单数据时，窗口以最新数据日为锚并在事件注明。前后差异是描述性比较，无法单独证明建议带来的因果收益。

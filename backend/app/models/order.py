@@ -48,6 +48,7 @@ class Review(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"), nullable=True)
     dish_id: Mapped[int] = mapped_column(ForeignKey("dish.id"), index=True)
+    import_key: Mapped[str | None] = mapped_column(String(96), unique=True, index=True)
     rating: Mapped[int] = mapped_column(Integer)  # 1～5
     content: Mapped[str] = mapped_column(Text, default="")
     tags: Mapped[list] = mapped_column(JSON, default=list)

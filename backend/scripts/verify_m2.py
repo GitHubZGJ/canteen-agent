@@ -3,6 +3,8 @@
 退出码：0 全部通过；1 存在失败项。
 """
 import sys
+from collections import Counter, defaultdict
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -12,13 +14,7 @@ from sqlalchemy import text
 
 from app.core.database import engine
 from app.main import app
-
-RESULTS = []
-
-
-def check(name: str, cond: bool, detail: str = "") -> None:
-    RESULTS.append(cond)
-    print(f"[{'PASS' if cond else 'FAIL'}] {name}" + (f"（{detail}）" if detail else ""))
+from scripts.verification import Checks, login_headers
 
 
 def sql_rows(sql: str, **params) -> list:
@@ -30,15 +26,35 @@ def sql_scalar(sql: str, **params):
     return sql_rows(sql, **params)[0][0]
 
 
+def timestamp_bounds(start: str, end: str) -> tuple[str, str]:
+    """独立对账使用 SQLite 时间文本的闭区间，覆盖最后一秒和最大日期。"""
+    return f"{start} 00:00:00", f"{end} 23:59:59.999999"
+
+
+def slow_dish_ids(menu: dict[int, int], daily, start: str, end: str) -> set[int]:
+    """直接检查最后七个自然日。停业日没有正阈值，不能跨过它拼凑七个营业日。"""
+    last = date.fromisoformat(end)
+    if (last - date.fromisoformat(start)).days < 6:
+        return set()
+    days = [(last - timedelta(days=i)).isoformat() for i in range(7)]
+    counts = Counter(menu.values())
+    totals = defaultdict(int)
+    sold = defaultdict(int)
+    for dish, day, qty in daily:
+        sold[dish, day] += qty
+        totals[menu[dish], day] += qty
+    return {dish for dish, stall in menu.items()
+            if all(5 * counts[stall] * sold[dish, day] < totals[stall, day] for day in days)}
+
+
 def main() -> None:
+    check = Checks()
     with TestClient(app) as client:
-        token = client.post("/api/auth/login",
-                            json={"username": "admin", "password": "Admin@123"}).json()["data"]["token"]
-        client.headers["Authorization"] = f"Bearer {token}"
+        client.headers.update(login_headers(client))
 
         ov = client.get("/api/dashboard/overview").json()["data"]
         start, end = ov["range"]["start"], ov["range"]["end"]
-        lo, hi = f"{start} 00:00:00", f"{end} 23:59:59"
+        lo, hi = timestamp_bounds(start, end)
         kpis = ov["kpis"]
 
         revenue = sql_scalar("""
@@ -72,7 +88,7 @@ def main() -> None:
             SELECT s.name, SUM(oi.amount) rev FROM order_item oi
             JOIN orders o ON oi.order_id=o.id JOIN stall s ON o.stall_id=s.id
             WHERE o.dining_time BETWEEN :lo AND :hi
-            GROUP BY s.id ORDER BY rev DESC LIMIT 1
+            GROUP BY s.id ORDER BY rev DESC, s.id LIMIT 1
         """, lo=lo, hi=hi)[0]
         check("档口排行第一与 raw SQL 一致", top["name"] == row[0]
               and top["revenue"] == round(float(row[1]), 2))
@@ -85,7 +101,9 @@ def main() -> None:
                               else "金牛" if d["margin_rate"] >= mm
                               else "问题" if d["quantity"] >= qm else "瘦狗")
             for d in dishes)
-        check("四象限 120 菜品全量判定正确", len(dishes) == 120 and ok_quad)
+        menu = dict(sql_rows("SELECT id, stall_id FROM dish"))
+        check("四象限 120 菜品全量判定正确", len(dishes) == len(menu) == 120 and ok_quad
+              and {d["dish_id"]: d["stall_id"] for d in dishes} == menu)
 
         # 滞销集合独立复核：raw SQL 取每菜品每日销量与档口日均值
         daily = sql_rows("""
@@ -93,29 +111,21 @@ def main() -> None:
             FROM order_item oi JOIN orders o ON oi.order_id=o.id
             WHERE o.dining_time BETWEEN :lo AND :hi GROUP BY oi.dish_id, d
         """, lo=lo, hi=hi)
-        import collections
-        qty = collections.defaultdict(dict)
-        for dish_id, d, q in daily:
-            qty[dish_id][d] = q
-        stall_of = {d["dish_id"]: d["stall_id"] for d in dishes}
-        stall_total = collections.defaultdict(lambda: collections.defaultdict(int))
-        for dish_id, per_day in qty.items():
-            for d, q in per_day.items():
-                stall_total[stall_of[dish_id]][d] += q
-        last7 = sorted({d for per_day in qty.values() for d in per_day})[-7:]
-        expected_slow = set()
-        for d in dishes:
-            dish_id, sid = d["dish_id"], d["stall_id"]
-            if all(qty[dish_id].get(day, 0) < 0.2 * stall_total[sid][day] / 15 for day in last7):
-                expected_slow.add(dish_id)
+        expected_slow = slow_dish_ids(menu, daily, start, end)
         api_slow = {s["dish_id"] for s in pf["slow_movers"]}
         check("滞销预警集合与独立计算一致", api_slow == expected_slow,
               f"预警 {len(api_slow)} 个")
 
         w = client.get("/api/analysis/waste").json()["data"]
         check("浪费总量一致", w["totals"]["prepared"] == prepared and w["totals"]["wasted"] == wasted)
+        alerted = sql_rows("""
+            SELECT dish_id FROM waste_record WHERE date BETWEEN :s AND :e GROUP BY dish_id
+            HAVING SUM(prepared_qty) >= 50 AND 20 * SUM(wasted_qty) > 3 * SUM(prepared_qty)
+        """, s=start, e=end)
         check("浪费预警阈值正确",
-              all(a["waste_rate"] > 0.15 and a["prepared"] >= 50 for a in w["alerts"]),
+              {a["dish_id"] for a in w["alerts"]} == {row[0] for row in alerted}
+              and len(w["alerts"]) == len(alerted)
+              and all(a["waste_rate"] > 0.15 and a["prepared"] >= 50 for a in w["alerts"]),
               f"预警 {len(w['alerts'])} 个")
         # 领域合理性：整体浪费率应在正常经营区间，预警应有区分度而非全量报警
         check("整体浪费率落在 3%～20% 合理区间", 0.03 <= w["totals"]["rate"] <= 0.20,
@@ -141,9 +151,7 @@ def main() -> None:
         r = client.get("/api/dishes/99999/analysis")
         check("不存在菜品 404 且 msg 明确", r.status_code == 404 and r.json()["msg"] == "菜品不存在")
 
-    failed = RESULTS.count(False)
-    print(f"\n合计 {len(RESULTS)} 项，失败 {failed} 项")
-    sys.exit(1 if failed else 0)
+    check.finish()
 
 
 if __name__ == "__main__":

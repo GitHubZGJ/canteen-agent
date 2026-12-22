@@ -18,11 +18,12 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_token(user_id: int, role: str) -> str:
+def create_token(user_id: int, role: str, session_version: int) -> str:
     now = datetime.now(UTC)
     payload = {
         "sub": str(user_id),
         "role": role,
+        "sv": session_version,
         "iat": now,
         "exp": now + timedelta(hours=settings.jwt_expire_hours),
     }
@@ -31,4 +32,16 @@ def create_token(user_id: int, role: str) -> str:
 
 def decode_token(token: str) -> dict:
     """校验失败抛 jwt.PyJWTError，由调用方转换为 2001。"""
-    return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm],
+                             options={"require": ["sub", "exp"]})
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise jwt.InvalidTokenError("令牌字段格式错误") from exc
+    sub = payload["sub"]
+    version = payload.get("sv", 0)
+    if type(payload["exp"]) is not int or type(version) is not int or not 0 <= version < 2**63:
+        raise jwt.InvalidTokenError("令牌字段格式错误")
+    if (not isinstance(sub, str) or not sub.isascii() or not sub.isdecimal()
+            or len(sub) > 19 or not 0 < int(sub) < 2**63):
+        raise jwt.InvalidTokenError("用户编号无效")
+    return payload

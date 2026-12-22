@@ -8,8 +8,6 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    env:
-      JWT_SECRET: ci-test-secret
     defaults:
       run:
         working-directory: backend
@@ -19,13 +17,23 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements-dev.txt
+          cache-dependency-path: |
+            backend/requirements*.txt
+            backend/constraints.txt
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
+      - name: Set ephemeral test signing key
+        run: python -c "import secrets; print('JWT_SECRET=' + secrets.token_urlsafe(48))" >> "$GITHUB_ENV"
       - name: Lint
-        run: ruff check app scripts tests
+        run: ruff check app scripts tests alembic
       - name: Test
-        run: pytest -q
+        run: python -m pytest tests -q --hypothesis-show-statistics
+
+      - name: Check desktop service and workspace isolation
+        working-directory: .
+        run: |
+          ruff check desktop
+          python -m pytest desktop/test_server.py -q --hypothesis-seed=42
 
   frontend:
     runs-on: ubuntu-latest
@@ -41,8 +49,12 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
         run: npm ci
+      - name: Test stream, display and session properties
+        run: npm test
       - name: Type check and build
         run: npm run build
+      - name: Build desktop UI
+        run: npm run build -- --mode desktop --outDir ../.run/desktop-ui-check
 
   secret-scan:
     runs-on: ubuntu-latest

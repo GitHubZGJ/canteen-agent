@@ -22,13 +22,13 @@ class OpenAICompatProvider:
                 headers={"Authorization": f"Bearer {settings.llm_api_key}"},
             )
         if resp.status_code != 200:
-            raise RuntimeError(f"大模型 HTTP {resp.status_code}：{resp.text[:200]}")
+            raise RuntimeError(f"大模型 HTTP {resp.status_code}")
         message = resp.json()["choices"][0]["message"]
         tool_calls = []
         for tc in message.get("tool_calls") or []:
             fn = tc.get("function", {})
             tool_calls.append({"id": tc.get("id", ""), "name": fn.get("name", ""),
-                               "arguments": fn.get("arguments") or "{}"})
+                               "arguments": fn.get("arguments")})
         return {"content": message.get("content") or "", "tool_calls": tool_calls}
 
 

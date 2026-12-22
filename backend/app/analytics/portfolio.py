@@ -6,7 +6,6 @@ ABC 按营收累计占比：累计达到 70% 之前为 A，达到 90% 之前为 
 """
 import pandas as pd
 
-QUADRANTS = ("明星", "金牛", "问题", "瘦狗")
 SLOW_DAYS = 7
 SLOW_RATIO = 0.2
 
@@ -34,16 +33,22 @@ def add_quadrant(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 
 def add_abc(df: pd.DataFrame) -> pd.DataFrame:
     """输入需含 revenue 列；按营收降序累计占比切 A/B/C。"""
-    out = df.sort_values("revenue", ascending=False).copy()
-    total = out["revenue"].sum()
+    keys = ["revenue", "dish_id"] if "dish_id" in df else ["revenue"]
+    out = df.sort_values(keys, ascending=[False, True][:len(keys)], kind="stable").copy()
+    cents = [round(float(v) * 100) for v in out["revenue"]]
+    total = sum(cents)
     if total <= 0:
         out["abc"] = "C"
         out["revenue_share"] = 0.0
         return out
-    share = out["revenue"] / total
-    cum_before = share.cumsum() - share  # 本菜品之前的累计占比
-    out["revenue_share"] = share.round(4)
-    out["abc"] = ["A" if c < 0.7 else "B" if c < 0.9 else "C" for c in cum_before]
+    # 用整数分比较累计占比，恰好到达 70% 或 90% 时切到下一类。
+    previous = 0
+    labels = []
+    for value in cents:
+        labels.append("A" if 10 * previous < 7 * total else "B" if 10 * previous < 9 * total else "C")
+        previous += value
+    out["revenue_share"] = [round(value / total, 4) for value in cents]
+    out["abc"] = labels
     return out
 
 

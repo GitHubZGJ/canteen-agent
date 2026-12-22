@@ -1,5 +1,6 @@
-import axios from 'axios'
+import axios, { type AxiosRequestConfig } from 'axios'
 import { ElMessage } from 'element-plus'
+import { clearSession } from '../stores/session'
 
 export interface ApiResult<T> {
   code: number
@@ -8,6 +9,12 @@ export interface ApiResult<T> {
 }
 
 const http = axios.create({ baseURL: '', timeout: 120000 })
+
+export function expireLogin(token: string) {
+  if (localStorage.getItem('token') !== token) return
+  clearSession(localStorage)
+  window.location.replace('/login')
+}
 
 http.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
@@ -28,9 +35,7 @@ http.interceptors.response.use(
     const body = error.response?.data as ApiResult<unknown> | undefined
     const msg = body?.msg || error.message || '网络错误'
     if (error.response?.status === 401) {
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
-      window.location.href = '/login'
+      expireLogin(String(error.config?.headers?.Authorization ?? '').replace(/^Bearer /, ''))
     }
     ElMessage.error(msg)
     return Promise.reject(error)
@@ -43,7 +48,9 @@ export async function get<T>(url: string, params?: object): Promise<T> {
   return resp.data.data
 }
 
-export async function post<T>(url: string, data?: object): Promise<T> {
-  const resp = await http.post<ApiResult<T>>(url, data)
+export async function post<T>(
+  url: string, data?: object, options?: Pick<AxiosRequestConfig, 'timeout' | 'timeoutErrorMessage'>,
+): Promise<T> {
+  const resp = await http.post<ApiResult<T>>(url, data, options)
   return resp.data.data
 }

@@ -1,5 +1,7 @@
 """优化纯函数：营养打分、加权公式手算、约束与确定性。"""
 import pandas as pd
+from hypothesis import example, given, settings
+from hypothesis import strategies as st
 
 from app.analytics.optimization import assign_actions, nutrition_score, score_dishes
 
@@ -63,3 +65,21 @@ def test_deterministic():
     a = assign_actions(score_dishes(df))
     b = assign_actions(score_dishes(df))
     pd.testing.assert_frame_equal(a, b)
+
+
+@settings(max_examples=32, deadline=None)
+@given(size=st.integers(11, 50), keep=st.sets(st.integers(1, 60), max_size=7),
+       block=st.integers(1, 6))
+@example(size=24, keep={4}, block=1)
+def test_stall_quota_removes_lowest_eligible_first(size, keep, block):
+    source = _fixture(size)
+    source.index = [i % 5 for i in range(size)]
+    source["score"] = source["score"] // block
+    result = assign_actions(source, keep)
+    bottom = result.tail(max(1, size // 5))
+    for _, group in result.groupby("stall_id"):
+        choice = bottom[bottom["stall_id"] == group.iloc[0]["stall_id"]]
+        eligible = [did for did in reversed(choice["dish_id"].tolist()) if did not in keep]
+        expected = eligible[:max(0, len(group) - 10)]
+        removed = group.loc[group["action"] == "汰换", "dish_id"].tolist()
+        assert removed[::-1] == expected

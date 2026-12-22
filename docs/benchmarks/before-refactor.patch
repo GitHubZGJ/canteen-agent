@@ -1,0 +1,1355 @@
+diff --git a/backend/alembic.ini b/backend/alembic.ini
+--- a/backend/alembic.ini
++++ b/backend/alembic.ini
+@@ -1,5 +1,5 @@
+ [alembic]
+-script_location = alembic
++script_location = %(here)s/alembic
+ prepend_sys_path = .
+ # DB URL is loaded from project .env by env.py; keep empty here
+-sqlalchemy.url =
+\ No newline at end of file
++sqlalchemy.url =
+diff --git a/backend/alembic/versions/5e6deec0363d_forecast_result_dish_id.py b/backend/alembic/versions/5e6deec0363d_forecast_result_dish_id.py
+--- a/backend/alembic/versions/5e6deec0363d_forecast_result_dish_id.py
++++ b/backend/alembic/versions/5e6deec0363d_forecast_result_dish_id.py
+@@ -18,15 +18,20 @@
+ 
+ def upgrade() -> None:
+     with op.batch_alter_table('forecast_result', schema=None) as batch_op:
+-        batch_op.add_column(sa.Column('dish_id', sa.Integer(), nullable=False))
++        batch_op.add_column(sa.Column('dish_id', sa.Integer(), nullable=True))
+         batch_op.create_index(batch_op.f('ix_forecast_result_dish_id'), ['dish_id'], unique=False)
+         batch_op.create_foreign_key(
+             'fk_forecast_result_dish_id_dish', 'dish', ['dish_id'], ['id']
+         )
++    # 旧版全菜单运行没有逐行菜品标识，只能可靠回填单菜品运行。
++    op.execute(sa.text(
++        "UPDATE forecast_result SET dish_id = "
++        "(SELECT dish_id FROM forecast_run WHERE forecast_run.id = forecast_result.run_id)"
++    ))
+ 
+ 
+ def downgrade() -> None:
+     with op.batch_alter_table('forecast_result', schema=None) as batch_op:
+         batch_op.drop_constraint('fk_forecast_result_dish_id_dish', type_='foreignkey')
+         batch_op.drop_index(batch_op.f('ix_forecast_result_dish_id'))
+-        batch_op.drop_column('dish_id')
+\ No newline at end of file
++        batch_op.drop_column('dish_id')
+diff --git a/backend/alembic/versions/94f16c073a21_allow_unassigned_forecast_history.py b/backend/alembic/versions/94f16c073a21_allow_unassigned_forecast_history.py
+new file mode 100644
+--- /dev/null
++++ b/backend/alembic/versions/94f16c073a21_allow_unassigned_forecast_history.py
+@@ -0,0 +1,21 @@
++"""允许保存缺少菜品归属的旧版预测点。"""
++import sqlalchemy as sa
++from alembic import op
++
++revision = "94f16c073a21"
++down_revision = "5e6deec0363d"
++branch_labels = None
++depends_on = None
++
++
++def upgrade() -> None:
++    # 已经通过原版 5e6 迁移的安装仍是 NOT NULL；新安装已允许 NULL。
++    columns = sa.inspect(op.get_bind()).get_columns("forecast_result")
++    if any(c["name"] == "dish_id" and not c["nullable"] for c in columns):
++        with op.batch_alter_table("forecast_result") as batch:
++            batch.alter_column("dish_id", existing_type=sa.Integer(), nullable=True)
++
++
++def downgrade() -> None:
++    # 仓库中修正后的 5e6 同样支持无归属的历史记录。
++    pass
+diff --git a/backend/app/agent/engine.py b/backend/app/agent/engine.py
+--- a/backend/app/agent/engine.py
++++ b/backend/app/agent/engine.py
+@@ -15,7 +15,6 @@
+ from app.core.exceptions import ERR_FORBIDDEN, BizException
+ from app.models import AgentMessage, AgentSession, ToolCallLog, User
+ from app.tools import execute_tool, openai_tools, summarize_result
+-from app.tools.registry import TOOLS
+ 
+ SYSTEM_PROMPT = """你是校园食堂经营分析助手，服务食堂经理。
+ 规则：
+@@ -45,7 +44,6 @@
+         self.history = history
+         self.provider = provider if provider is not None else build_provider()
+         self.assistant: AgentMessage | None = None
+-        self.tool_records: list[dict] = []
+ 
+     def _start_assistant(self) -> AgentMessage:
+         message = AgentMessage(session_id=self.session.id, role="assistant", content="")
+@@ -57,13 +55,10 @@
+     def _call_tool(self, name: str, args: dict) -> dict:
+         started = time.perf_counter()
+         try:
+-            spec = TOOLS.get(name)
+-            if spec is not None and spec.write and self.user.role not in ("admin", "manager"):
+-                raise BizException(ERR_FORBIDDEN, "当前角色无写操作权限")
+             result = execute_tool(self.db, self.user, name, args)
+             status = "ok"
+         except BizException as exc:
+-            result = {"error": exc.msg}
++            result = {"error": "当前角色无写操作权限" if exc.code == ERR_FORBIDDEN else exc.msg}
+             status = "error"
+         latency = int((time.perf_counter() - started) * 1000)
+         self.db.add(ToolCallLog(message_id=self.assistant.id, tool_name=name,
+@@ -162,6 +157,8 @@
+             if "latest_run" in result:
+                 r = result["latest_run"]
+                 return f"最近一次预测（运行 #{r['id']}）：MAE {r['mae']}，MAPE {r['mape']}。"
++            if "hint" in result:
++                return result["hint"]
+             m = result["metrics"]
+             return (f"回测完成（运行 #{result['run_id']}）：Holt-Winters MAE {m['holt_winters']['mae']}，"
+                     f"同子集基线 MAE {m['seasonal_naive_same_subset']['mae']}；"
+@@ -227,4 +224,4 @@
+         self.assistant.content = answer
+         self.db.commit()
+         yield {"type": "message", "content": answer}
+-        yield {"type": "done", "message_id": self.assistant.id, "mode": "llm"}
+\ No newline at end of file
++        yield {"type": "done", "message_id": self.assistant.id, "mode": "llm"}
+diff --git a/backend/app/analytics/forecast.py b/backend/app/analytics/forecast.py
+--- a/backend/app/analytics/forecast.py
++++ b/backend/app/analytics/forecast.py
+@@ -12,13 +12,10 @@
+ MIN_TRAIN_QTY = 50    # 训练期总销量下限
+ 
+ 
+-def seasonal_naive(series: pd.Series, test_dates: list) -> np.ndarray:
+-    """基线：预测值 = 上周同日实际值。"""
+-    preds = []
+-    for d in test_dates:
+-        prior = d - pd.Timedelta(days=SEASONAL_PERIODS)
+-        preds.append(float(series.get(prior, 0.0)))
+-    return np.array(preds, dtype=float)
++def seasonal_naive(train: pd.Series, horizon: int) -> np.ndarray:
++    """固定起点预测：将训练期最后一个完整自然周重复至预测期末。"""
++    last_week = train.iloc[-SEASONAL_PERIODS:].to_numpy(dtype=float)
++    return np.resize(last_week, horizon)
+ 
+ 
+ def holt_winters(train: pd.Series, horizon: int) -> np.ndarray:
+@@ -52,4 +49,4 @@
+ 
+ 
+ def is_sufficient(train: pd.Series) -> bool:
+-    return int((train > 0).sum()) >= MIN_TRAIN_DAYS and float(train.sum()) >= MIN_TRAIN_QTY
+\ No newline at end of file
++    return int((train > 0).sum()) >= MIN_TRAIN_DAYS and float(train.sum()) >= MIN_TRAIN_QTY
+diff --git a/backend/app/api/modules/agent.py b/backend/app/api/modules/agent.py
+--- a/backend/app/api/modules/agent.py
++++ b/backend/app/api/modules/agent.py
+@@ -1,5 +1,6 @@
+ """智能体接口：会话管理、历史消息与 SSE 流式对话。"""
+ import json
++import logging
+ from collections.abc import Iterator
+ 
+ from fastapi import APIRouter, Depends, Request
+@@ -102,9 +103,10 @@
+             try:
+                 for event in engine.stream(body.content):
+                     yield _sse(event)
+-            except Exception as exc:  # noqa: BLE001 - 流内兜底，任何异常都要转成 SSE 错误事件
+-                yield _sse({"type": "error", "message": f"对话处理失败：{str(exc)[:200]}"})
++            except Exception:  # 流开始后无法再更改 HTTP 状态码
++                logging.getLogger(__name__).exception("对话处理失败 session_id=%s", session_id)
++                yield _sse({"type": "error", "message": "对话处理失败，请稍后重试。"})
+ 
+     return StreamingResponse(generator(), media_type="text/event-stream",
+                              headers={"Cache-Control": "no-cache",
+-                                      "X-Accel-Buffering": "no"})
+\ No newline at end of file
++                                      "X-Accel-Buffering": "no"})
+diff --git a/backend/app/api/modules/data.py b/backend/app/api/modules/data.py
+--- a/backend/app/api/modules/data.py
++++ b/backend/app/api/modules/data.py
+@@ -7,7 +7,7 @@
+ from sqlalchemy.orm import Session
+ 
+ from app.core.database import get_db
+-from app.core.deps import get_current_user, require_role
++from app.core.deps import get_current_user, require_manager
+ from app.core.response import ok
+ from app.services import data_service
+ 
+@@ -32,13 +32,13 @@
+ 
+ @router.post("/generate")
+ def generate(body: GenerateIn, db: Session = Depends(get_db),
+-             _=Depends(require_role("admin", "manager"))):
++             _=Depends(require_manager)):
+     return ok(data_service.generate_simulated(db, body.days, body.seed, body.end_date, body.reset))
+ 
+ 
+ @router.post("/import")
+ async def import_csv(kind: str = Form(...), file: UploadFile = File(...),
+                      db: Session = Depends(get_db),
+-                     _=Depends(require_role("admin", "manager"))):
++                     _=Depends(require_manager)):
+     raw = await file.read()
+     return ok(data_service.import_csv(db, kind, raw))
+\ No newline at end of file
+diff --git a/backend/app/api/modules/forecast.py b/backend/app/api/modules/forecast.py
+--- a/backend/app/api/modules/forecast.py
++++ b/backend/app/api/modules/forecast.py
+@@ -3,7 +3,7 @@
+ from sqlalchemy.orm import Session
+ 
+ from app.core.database import get_db
+-from app.core.deps import get_current_user, require_role
++from app.core.deps import get_current_user, require_manager
+ from app.core.response import ok
+ from app.schemas.runs import ForecastRequest
+ from app.services import forecast_service
+@@ -14,7 +14,7 @@
+ 
+ @router.post("/runs")
+ def create_run(body: ForecastRequest, db: Session = Depends(get_db),
+-               _=Depends(require_role("admin", "manager"))):
++               _=Depends(require_manager)):
+     return ok(forecast_service.run_forecast(db, body.dish_id, body.horizon, body.safety_factor))
+ 
+ 
+diff --git a/backend/app/api/modules/optimization.py b/backend/app/api/modules/optimization.py
+--- a/backend/app/api/modules/optimization.py
++++ b/backend/app/api/modules/optimization.py
+@@ -3,7 +3,7 @@
+ from sqlalchemy.orm import Session
+ 
+ from app.core.database import get_db
+-from app.core.deps import get_current_user, require_role
++from app.core.deps import get_current_user, require_manager
+ from app.core.response import ok
+ from app.schemas.runs import OptimizationRequest
+ from app.services import optimization_service
+@@ -14,7 +14,7 @@
+ 
+ @router.post("/runs")
+ def create_run(body: OptimizationRequest, db: Session = Depends(get_db),
+-               _=Depends(require_role("admin", "manager"))):
++               _=Depends(require_manager)):
+     return ok(optimization_service.run_optimization(db, body.weights, body.protected, body.period_days))
+ 
+ 
+diff --git a/backend/app/api/modules/reports.py b/backend/app/api/modules/reports.py
+--- a/backend/app/api/modules/reports.py
++++ b/backend/app/api/modules/reports.py
+@@ -6,7 +6,7 @@
+ from sqlalchemy.orm import Session
+ 
+ from app.core.database import get_db
+-from app.core.deps import get_current_user, require_role
++from app.core.deps import get_current_user, require_manager
+ from app.core.response import ok
+ from app.services import report_service
+ 
+@@ -21,7 +21,7 @@
+ 
+ @router.post("/weekly")
+ def generate_weekly(body: WeeklyIn, db: Session = Depends(get_db),
+-                    _=Depends(require_role("admin", "manager"))):
++                    _=Depends(require_manager)):
+     return ok(report_service.generate_weekly(db, body.end, body.days))
+ 
+ 
+diff --git a/backend/app/api/modules/suggestions.py b/backend/app/api/modules/suggestions.py
+--- a/backend/app/api/modules/suggestions.py
++++ b/backend/app/api/modules/suggestions.py
+@@ -3,7 +3,7 @@
+ from sqlalchemy.orm import Session
+ 
+ from app.core.database import get_db
+-from app.core.deps import get_current_user, require_role
++from app.core.deps import get_current_user, require_manager
+ from app.core.response import ok
+ from app.models import User
+ from app.schemas.suggestions import NoteIn, ReviewIn, SuggestionCreate
+@@ -22,7 +22,7 @@
+ 
+ @router.post("")
+ def create_suggestion(body: SuggestionCreate, db: Session = Depends(get_db),
+-                      user: User = Depends(require_role("admin", "manager"))):
++                      user: User = Depends(require_manager)):
+     return ok(suggestion_service.create_suggestion(
+         db, user, body.type, body.title, body.content, body.run_id))
+ 
+@@ -34,17 +34,17 @@
+ 
+ @router.post("/{suggestion_id}/review")
+ def review(suggestion_id: int, body: ReviewIn, db: Session = Depends(get_db),
+-           user: User = Depends(require_role("admin", "manager"))):
++           user: User = Depends(require_manager)):
+     return ok(suggestion_service.review(db, suggestion_id, user, body.approve, body.note))
+ 
+ 
+ @router.post("/{suggestion_id}/execute")
+ def execute(suggestion_id: int, body: NoteIn, db: Session = Depends(get_db),
+-            user: User = Depends(require_role("admin", "manager"))):
++            user: User = Depends(require_manager)):
+     return ok(suggestion_service.execute(db, suggestion_id, user, body.note))
+ 
+ 
+ @router.post("/{suggestion_id}/evaluate")
+ def evaluate(suggestion_id: int, body: NoteIn, db: Session = Depends(get_db),
+-             user: User = Depends(require_role("admin", "manager"))):
++             user: User = Depends(require_manager)):
+     return ok(suggestion_service.evaluate(db, suggestion_id, user, body.note))
+\ No newline at end of file
+diff --git a/backend/app/core/config.py b/backend/app/core/config.py
+--- a/backend/app/core/config.py
++++ b/backend/app/core/config.py
+@@ -3,9 +3,9 @@
+ 
+ from pydantic_settings import BaseSettings, SettingsConfigDict
+ 
+-# backend/app/core/config.py -> 上溯 3 级到项目根
+-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+-BACKEND_DIR = PROJECT_ROOT / "backend"
++# backend/app/core/config.py -> 上溯 2 级到后端目录（容器内为 /app，不受镜像布局影响）
++BACKEND_DIR = Path(__file__).resolve().parents[2]
++PROJECT_ROOT = BACKEND_DIR.parent
+ 
+ 
+ class Settings(BaseSettings):
+@@ -17,6 +17,7 @@
+     jwt_secret: str = ""
+     jwt_expire_hours: int = 24
+     jwt_algorithm: str = "HS256"
++    seed_demo_users: bool = False
+ 
+     llm_base_url: str = ""
+     llm_api_key: str = ""
+@@ -27,5 +28,9 @@
+     def llm_enabled(self) -> bool:
+         return bool(self.llm_api_key and self.llm_base_url and self.llm_model)
+ 
++    def validate_signing_key(self) -> None:
++        if len(self.jwt_secret.strip().encode()) < 32:
++            raise ValueError("请配置至少 32 字节的随机 JWT_SECRET")
+ 
+-settings = Settings()
+\ No newline at end of file
++
++settings = Settings()
+diff --git a/backend/app/core/deps.py b/backend/app/core/deps.py
+--- a/backend/app/core/deps.py
++++ b/backend/app/core/deps.py
+@@ -36,4 +36,7 @@
+             raise BizException(ERR_FORBIDDEN, "权限不足", http_status=403)
+         return user
+ 
+-    return checker
+\ No newline at end of file
++    return checker
++
++
++require_manager = require_role("admin", "manager")
+diff --git a/backend/app/main.py b/backend/app/main.py
+--- a/backend/app/main.py
++++ b/backend/app/main.py
+@@ -7,7 +7,7 @@
+ 
+ from alembic import command
+ from app.api import include_routers
+-from app.core.config import BACKEND_DIR, PROJECT_ROOT
++from app.core.config import BACKEND_DIR, PROJECT_ROOT, settings
+ from app.core.database import SessionLocal
+ from app.core.exceptions import register_exception_handlers
+ from app.services.seed import seed_default_users
+@@ -22,9 +22,11 @@
+ 
+ @asynccontextmanager
+ async def lifespan(_: FastAPI):
++    settings.validate_signing_key()
+     run_migrations()
+-    with SessionLocal() as db:
+-        seed_default_users(db)
++    if settings.seed_demo_users:
++        with SessionLocal() as db:
++            seed_default_users(db)
+     yield
+ 
+ 
+@@ -43,4 +45,4 @@
+     return app
+ 
+ 
+-app = create_app()
+\ No newline at end of file
++app = create_app()
+diff --git a/backend/app/models/analysis.py b/backend/app/models/analysis.py
+--- a/backend/app/models/analysis.py
++++ b/backend/app/models/analysis.py
+@@ -26,7 +26,7 @@
+ 
+     id: Mapped[int] = mapped_column(primary_key=True)
+     run_id: Mapped[int] = mapped_column(ForeignKey("forecast_run.id"), index=True)
+-    dish_id: Mapped[int] = mapped_column(ForeignKey("dish.id"), index=True)
++    dish_id: Mapped[int | None] = mapped_column(ForeignKey("dish.id"), index=True)
+     date: Mapped[date] = mapped_column(Date)
+     slot: Mapped[str] = mapped_column(String(16))  # breakfast / lunch / dinner
+     predicted_qty: Mapped[float] = mapped_column(Float)
+@@ -42,4 +42,4 @@
+     objectives_json: Mapped[dict] = mapped_column(JSON, default=dict)
+     weights_json: Mapped[dict] = mapped_column(JSON, default=dict)
+     result_summary: Mapped[dict] = mapped_column(JSON, default=dict)
+-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+\ No newline at end of file
++    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+diff --git a/backend/app/services/common.py b/backend/app/services/common.py
+--- a/backend/app/services/common.py
++++ b/backend/app/services/common.py
+@@ -10,6 +10,7 @@
+ from app.models import Order
+ 
+ DEFAULT_WINDOW_DAYS = 30
++MEAL_HOURS = {"breakfast": (7, 10), "lunch": (11, 14), "dinner": (17, 20)}
+ 
+ 
+ def df_records(df: pd.DataFrame) -> list[dict]:
+@@ -39,12 +40,9 @@
+ 
+ def slot_of_hour(hour: int) -> str:
+     """就餐时段口径：早 7～10、午 11～14、晚 17～20，其余归其他。"""
+-    if 7 <= hour < 10:
+-        return "breakfast"
+-    if 11 <= hour < 14:
+-        return "lunch"
+-    if 17 <= hour < 20:
+-        return "dinner"
++    for slot, (start, end) in MEAL_HOURS.items():
++        if start <= hour < end:
++            return slot
+     return "other"
+ 
+ 
+@@ -52,4 +50,4 @@
+     m = db.scalar(select(func.max(func.date(Order.dining_time))))
+     if m is None:
+         raise BizException(ERR_PARAM, "暂无经营数据，请先生成或导入数据")
+-    return date.fromisoformat(str(m))
+\ No newline at end of file
++    return date.fromisoformat(str(m))
+diff --git a/backend/app/services/forecast_service.py b/backend/app/services/forecast_service.py
+--- a/backend/app/services/forecast_service.py
++++ b/backend/app/services/forecast_service.py
+@@ -3,10 +3,11 @@
+ 
+ import numpy as np
+ import pandas as pd
+-from sqlalchemy import func, insert, select
++from sqlalchemy import case, extract, func, insert, select
+ from sqlalchemy.orm import Session
+ 
+ from app.analytics.forecast import (
++    SEASONAL_PERIODS,
+     error_metrics,
+     holt_winters,
+     is_sufficient,
+@@ -14,20 +15,31 @@
+     seasonal_naive,
+ )
+ from app.core.exceptions import ERR_PARAM, BizException
+-from app.models import Dish, ForecastResult, ForecastRun, Order, WasteRecord
+-from app.services.common import slot_of_hour
+-from app.services.frames import items_frame
+-
+-SLOTS = ("breakfast", "lunch", "dinner")
++from app.models import Dish, ForecastResult, ForecastRun, Order, OrderItem, WasteRecord
++from app.services.common import MEAL_HOURS, datetime_range
++
++
++def _daily_sales(db: Session, start: date, end: date, dish_ids) -> pd.DataFrame:
++    """按菜品、餐段、日期在 SQL 层聚合，避免把订单明细传入 Python。"""
++    hour = extract("hour", Order.dining_time)
++    slot = case(*[(hour.between(lo, hi - 1), name) for name, (lo, hi) in MEAL_HOURS.items()],
++                else_="other")
++    day = func.date(Order.dining_time)
++    stmt = (select(OrderItem.dish_id, slot.label("slot"), day.label("day"),
++                   func.sum(OrderItem.quantity).label("quantity"))
++            .join(Order, OrderItem.order_id == Order.id)
++            .where(*datetime_range(Order.dining_time, start, end), OrderItem.dish_id.in_(dish_ids))
++            .group_by(OrderItem.dish_id, slot, day))
++    return pd.read_sql(stmt, db.connection(), parse_dates=["day"])
+ 
+ 
+ def _history_range(db: Session) -> tuple[date, date]:
+     lo, hi = db.execute(
+-        select(func.min(func.date(Order.dining_time)), func.max(func.date(Order.dining_time)))
++        select(func.min(Order.dining_time), func.max(Order.dining_time))
+     ).one()
+     if lo is None:
+         raise BizException(ERR_PARAM, "暂无经营数据，请先生成或导入数据")
+-    return date.fromisoformat(str(lo)), date.fromisoformat(str(hi))
++    return lo.date(), hi.date()
+ 
+ 
+ def _aggregate(actuals: list, preds: list) -> dict:
+@@ -40,25 +52,28 @@
+     start, end = _history_range(db)
+     if (end - start).days + 1 < horizon + 28:
+         raise BizException(ERR_PARAM, "数据跨度不足以回测（至少 horizon+28 天）")
+-    if dish_id is not None and db.get(Dish, dish_id) is None:
+-        raise BizException(1002, "菜品不存在", http_status=404)
+-
+-    items = items_frame(db, start, end)
+-    items["slot"] = items["dining_time"].dt.hour.map(slot_of_hour)
+-    items["d"] = items["dining_time"].dt.date
++    catalog = select(Dish.id, Dish.stall_id)
++    if dish_id is not None:
++        dish = db.get(Dish, dish_id)
++        if dish is None:
++            raise BizException(1002, "菜品不存在", http_status=404)
++        catalog = catalog.where(Dish.stall_id == dish.stall_id)
++    dish_stall = dict(db.execute(catalog).all())
++    items = _daily_sales(db, start, end, dish_stall.keys())
++    by_series = {key: group.set_index("day")["quantity"]
++                 for key, group in items.groupby(["dish_id", "slot"])}
++    empty = pd.Series(dtype=float)
+     all_dates = pd.date_range(start, end)
+     train_end = end - timedelta(days=horizon)
+     test_dates = pd.date_range(train_end + timedelta(days=1), end)
+     train_ts = pd.Timestamp(train_end)
+-    n_days = (end - start).days + 1
+-
+-    dish_ids = [dish_id] if dish_id is not None else sorted(items["dish_id"].unique().tolist())
+-    dish_stall = dict(db.execute(select(Dish.id, Dish.stall_id)).all())
++    train_days = (train_end - start).days + 1
++    dish_ids = [dish_id] if dish_id is not None else sorted(dish_stall)
+     stall_dish_count = pd.Series(dish_stall).value_counts().to_dict()
+     stall_slot_daily = (
+-        items[items["slot"].isin(SLOTS)]
++        items[items["day"] <= train_ts]
+         .assign(sid=lambda x: x["dish_id"].map(dish_stall))
+-        .groupby(["sid", "slot"])["quantity"].sum() / n_days
++        .groupby(["sid", "slot"])["quantity"].sum() / train_days
+     )
+ 
+     run = ForecastRun(dish_id=dish_id, target_start=test_dates[0].date(), target_end=end,
+@@ -74,14 +89,11 @@
+ 
+     for did in dish_ids:
+         sid = dish_stall[did]
+-        for slot in SLOTS:
+-            sub = items[(items["dish_id"] == did) & (items["slot"] == slot)]
+-            series = (sub.groupby("d")["quantity"].sum()
+-                      .reindex(all_dates.date, fill_value=0).astype(float))
+-            series.index = all_dates
++        for slot in MEAL_HOURS:
++            series = by_series.get((did, slot), empty).reindex(all_dates, fill_value=0).astype(float)
+             train = series.loc[:train_ts]
+             actual = series.loc[test_dates].to_numpy()
+-            naive = seasonal_naive(series, list(test_dates))
++            naive = seasonal_naive(train, horizon)
+             if is_sufficient(train):
+                 try:
+                     pred = holt_winters(train, horizon)
+@@ -96,7 +108,9 @@
+                 pred = np.full(horizon, mean)
+                 model = "stall_mean"
+                 fallback_count += 1
+-            lower, upper = prediction_band(pred, float(np.std(actual - pred)))
++            # 同星期销量差反映训练期的历史波动，图上作为参考带展示。
++            weekly_changes = train.diff(SEASONAL_PERIODS).dropna()
++            lower, upper = prediction_band(pred, float(weekly_changes.std(ddof=0)))
+             cm, nm = error_metrics(actual, pred), error_metrics(actual, naive)
+             chosen_a.append(actual)
+             chosen_p.append(pred)
+@@ -123,7 +137,9 @@
+ 
+     # 备餐节约测算：按预测 × 安全系数备餐，对比历史平均浪费
+     waste_hist = dict(db.execute(
+-        select(WasteRecord.dish_id, func.avg(WasteRecord.wasted_qty)).group_by(WasteRecord.dish_id)
++        select(WasteRecord.dish_id, func.avg(WasteRecord.wasted_qty))
++        .where(WasteRecord.date.between(start, train_end), WasteRecord.dish_id.in_(dish_ids))
++        .group_by(WasteRecord.dish_id)
+     ).all())
+     total_saving, prep_rows = 0.0, []
+     for did in dish_ids:
+@@ -138,7 +154,7 @@
+ 
+     run.mae, run.mape = chosen_m["mae"], chosen_m["mape"]
+     run.params_json = {
+-        "horizon": horizon, "safety_factor": safety_factor,
++        "horizon": horizon, "safety_factor": safety_factor, "training_end": train_end.isoformat(),
+         "dish_count": len(dish_ids), "fallback_count": fallback_count,
+         "chosen": chosen_m, "seasonal_naive": naive_m, "holt_winters": hw_m,
+         "seasonal_naive_same_subset": naive_sub_m,
+@@ -161,16 +177,19 @@
+     if run is None:
+         raise BizException(1002, "预测运行不存在", http_status=404)
+     names = dict(db.execute(select(Dish.id, Dish.name)).all())
+-    items = items_frame(db, run.target_start, run.target_end)
+-    items["slot"] = items["dining_time"].dt.hour.map(slot_of_hour)
+-    items["d"] = items["dining_time"].dt.date
+-    actual_map = (items.groupby(["dish_id", "slot", "d"])["quantity"].sum().to_dict())
+     rows = db.execute(
+         select(ForecastResult).where(ForecastResult.run_id == run_id)
+         .order_by(ForecastResult.dish_id, ForecastResult.slot, ForecastResult.date)
+     ).scalars().all()
++    items = _daily_sales(db, run.target_start, run.target_end,
++                         {r.dish_id for r in rows if r.dish_id is not None})
++    actual_map = {(r.dish_id, r.slot, r.day.date()): r.quantity for r in items.itertuples()}
+     groups: dict[tuple, dict] = {}
++    unassigned = 0
+     for r in rows:
++        if r.dish_id is None:
++            unassigned += 1
++            continue
+         key = (r.dish_id, r.slot)
+         g = groups.setdefault(key, {"dish_id": r.dish_id, "dish_name": names.get(r.dish_id, ""),
+                                     "slot": r.slot, "points": []})
+@@ -180,7 +199,8 @@
+     return {"id": run.id, "dish_id": run.dish_id, "model": run.model,
+             "mae": run.mae, "mape": run.mape, "params": run.params_json,
+             "target_start": str(run.target_start), "target_end": str(run.target_end),
+-            "created_at": str(run.created_at), "series": list(groups.values())}
++            "created_at": str(run.created_at), "series": list(groups.values()),
++            "unassigned_points": unassigned}
+ 
+ 
+ def list_runs(db: Session, limit: int = 20) -> list[dict]:
+@@ -189,4 +209,4 @@
+     ).scalars().all()
+     return [{"id": r.id, "dish_id": r.dish_id, "model": r.model, "mae": r.mae, "mape": r.mape,
+              "target_start": str(r.target_start), "target_end": str(r.target_end),
+-             "created_at": str(r.created_at)} for r in rows]
+\ No newline at end of file
++             "created_at": str(r.created_at)} for r in rows]
+diff --git a/backend/app/tools/business_tools.py b/backend/app/tools/business_tools.py
+--- a/backend/app/tools/business_tools.py
++++ b/backend/app/tools/business_tools.py
+@@ -1,9 +1,10 @@
+-"""智能体业务工具：8 个，读多写一（仅创建建议草稿）。"""
++"""经营查询、分析运行、报告和建议工单工具。"""
+ from datetime import date
+ from typing import Literal
+ 
+ from pydantic import BaseModel, Field
+ 
++from app.core.deps import require_manager
+ from app.services import (
+     analysis_service,
+     dashboard_service,
+@@ -52,6 +53,7 @@
+         if not runs:
+             return {"hint": "尚未发起过预测。请指定菜品 id（可通过菜品接口或分析结论获取）后再回测。"}
+         return {"latest_run": runs[0], "hint": "如需重新回测请提供 dish_id。"}
++    require_manager(user)
+     run = forecast_service.run_forecast(db, dish_id, horizon, 1.1)
+     return {"run_id": run["run_id"], "metrics": run["metrics"],
+             "fallback_count": run["fallback_count"],
+@@ -64,7 +66,7 @@
+         default=None, description="权重：margin/satisfaction/nutrition/waste，缺省 0.4/0.3/0.15/0.15")
+ 
+ 
+-@tool("optimize_menu", "多目标菜单优化：按毛利、满意度、营养、低浪费加权打分，输出推广/保留/汰换建议", OptimizeArgs)
++@tool("optimize_menu", "发起并保存菜单优化，按毛利、满意度、营养、低浪费加权打分", OptimizeArgs, write=True)
+ def optimize_menu(db, user, weights=None):
+     run = optimization_service.run_optimization(db, weights, [], 30)
+     promoted = [d for d in run["dishes"] if d["action"] == "推广"][:3]
+@@ -106,7 +108,7 @@
+     run_id: int | None = Field(default=None, description="关联的优化运行 id")
+ 
+ 
+-@tool("create_suggestion", "创建建议工单草稿（唯一写操作；需人工审批后才生效）", SuggestionArgs, write=True)
++@tool("create_suggestion", "创建建议工单草稿，需人工审批后才生效", SuggestionArgs, write=True)
+ def create_suggestion(db, user, type, title, content, run_id=None):
+     data = suggestion_service.create_suggestion(db, user, type, title, content, run_id)
+     return {"suggestion_id": data["id"], "status": data["status"],
+@@ -118,8 +120,8 @@
+     end: date | None = Field(default=None, description="截止日期 YYYY-MM-DD，缺省为数据最大日期")
+ 
+ 
+-@tool("generate_report", "生成经营周报：核心指标、排行、预警、工单进展与负面评价摘录", ReportArgs)
++@tool("generate_report", "生成并保存经营周报：核心指标、排行、预警、工单进展与负面评价摘录", ReportArgs, write=True)
+ def generate_report(db, user, days=7, end=None):
+     report = report_service.generate_weekly(db, end, days)
+     return {"report_id": report["id"], "period": report["period"],
+-            "content_md": report["content_md"]}
+\ No newline at end of file
++            "content_md": report["content_md"]}
+diff --git a/backend/app/tools/registry.py b/backend/app/tools/registry.py
+--- a/backend/app/tools/registry.py
++++ b/backend/app/tools/registry.py
+@@ -5,6 +5,7 @@
+ 
+ from pydantic import BaseModel, ValidationError
+ 
++from app.core.deps import require_manager
+ from app.core.exceptions import ERR_PARAM, BizException
+ 
+ 
+@@ -42,6 +43,8 @@
+     spec = TOOLS.get(name)
+     if spec is None:
+         raise BizException(ERR_PARAM, f"未知工具：{name}")
++    if spec.write:
++        require_manager(user)
+     try:
+         parsed = spec.args_model.model_validate(args or {})
+     except ValidationError as exc:
+@@ -52,4 +55,4 @@
+ 
+ def summarize_result(result: dict, limit: int = 600) -> str:
+     text = json.dumps(result, ensure_ascii=False)
+-    return text[:limit]
+\ No newline at end of file
++    return text[:limit]
+diff --git a/backend/requirements.txt b/backend/requirements.txt
+--- a/backend/requirements.txt
++++ b/backend/requirements.txt
+@@ -8,4 +8,5 @@
+ pandas>=2.2
+ numpy>=1.26
+ statsmodels>=0.14
+-httpx>=0.27python-multipart>=0.0.9
++httpx>=0.27
++python-multipart>=0.0.9
+diff --git a/backend/scripts/benchmark_forecast.py b/backend/scripts/benchmark_forecast.py
+new file mode 100644
+--- /dev/null
++++ b/backend/scripts/benchmark_forecast.py
+@@ -0,0 +1,43 @@
++"""在独立临时库中测量单菜品回测耗时。用法：python scripts/benchmark_forecast.py"""
++import json
++import sys
++from datetime import date
++from pathlib import Path
++from statistics import median
++from tempfile import TemporaryDirectory
++from time import perf_counter
++
++from sqlalchemy import create_engine, func, select
++from sqlalchemy.orm import Session
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++
++from app.core.database import Base
++from app.models import OrderItem
++from app.services.forecast_service import run_forecast
++from scripts.generate_data import generate
++
++
++def main() -> None:
++    with TemporaryDirectory() as tmp:
++        engine = create_engine(f"sqlite:///{Path(tmp).as_posix()}/bench.db")
++        try:
++            Base.metadata.create_all(engine)
++            with Session(engine) as db:
++                generate(db, days=180, seed=42, end_date=date(2026, 11, 6))
++                row_count = db.scalar(select(func.count()).select_from(OrderItem))
++                run_forecast(db, dish_id=1, horizon=14, safety_factor=1.1)
++                samples = []
++                for _ in range(5):
++                    start = perf_counter()
++                    run_forecast(db, dish_id=1, horizon=14, safety_factor=1.1)
++                    samples.append((perf_counter() - start) * 1000)
++                print(json.dumps({"days": 180, "seed": 42, "dish_id": 1, "horizon": 14,
++                                  "order_items": row_count, "median_ms": round(median(samples), 1),
++                                  "samples_ms": [round(s, 1) for s in samples]}))
++        finally:
++            engine.dispose()
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/backend/scripts/set_password.py b/backend/scripts/set_password.py
+new file mode 100644
+--- /dev/null
++++ b/backend/scripts/set_password.py
+@@ -0,0 +1,39 @@
++"""从后端目录运行：python scripts/set_password.py admin。交互式初始化或更新本机账号密码。"""
++import argparse
++import getpass
++import sys
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++
++from sqlalchemy import select
++
++from app.core.database import SessionLocal
++from app.core.security import hash_password
++from app.models.user import User
++
++
++def main() -> None:
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("username")
++    username = parser.parse_args().username
++    with SessionLocal() as db:
++        user = db.scalar(select(User).where(User.username == username))
++        if user is None and username != "admin":
++            parser.exit(1, "账号不存在；首次初始化请指定 admin。\n")
++        password = getpass.getpass("新密码（至少 12 个字符）: ")
++        if len(password) < 12 or len(password.encode()) > 72:
++            parser.exit(1, "密码需至少 12 个字符，UTF-8 编码后最多 72 字节。\n")
++        if getpass.getpass("再次输入新密码: ") != password:
++            parser.exit(1, "两次密码不一致。\n")
++        digest = hash_password(password)
++        if user is None:
++            db.add(User(username=username, role="admin", password_hash=digest))
++        else:
++            user.password_hash = digest
++        db.commit()
++    print("账号密码已保存。")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/backend/tests/test_agent_api.py b/backend/tests/test_agent_api.py
+--- a/backend/tests/test_agent_api.py
++++ b/backend/tests/test_agent_api.py
+@@ -1,7 +1,12 @@
+ """智能体接口测试：规则模式、写权限、大模型循环（FakeProvider）、失败降级、SSE。"""
+ import json
+ 
++import pytest
++
+ from app.core.config import settings
++from app.core.exceptions import BizException
++from app.models import User
++from app.tools import execute_tool
+ 
+ 
+ def parse_sse(text: str) -> list[dict]:
+@@ -106,6 +111,27 @@
+     assert "查询完成" in message["content"]
+ 
+ 
++@pytest.mark.parametrize(("name", "args"), [
++    ("forecast_demand", {"dish_id": 1}), ("optimize_menu", {}), ("generate_report", {}),
++    ("create_suggestion", {"type": "other", "title": "测试工单"}),
++])
++def test_viewer_cannot_persist_tool_results(name, args):
++    viewer = User(role="viewer")
++    with pytest.raises(BizException) as error:
++        execute_tool(None, viewer, name, args)
++    assert error.value.http_status == 403
++
++
++def test_viewer_can_read_empty_forecast_summary(client_with_data):
++    client, _ = client_with_data
++    token = client.post("/api/auth/login",
++                        json={"username": "viewer", "password": "Viewer@123"}).json()["data"]["token"]
++    sid = new_session(client, token=token)["id"]
++    events = parse_sse(chat(client, sid, "查看备餐预测", token=token).text)
++    assert events[-1]["type"] == "done"
++    assert any(e["type"] == "message" and "尚未发起过预测" in e["content"] for e in events)
++
++
+ def test_llm_failure_falls_back_to_rules(client_with_data, monkeypatch):
+     monkeypatch.setattr(settings, "llm_api_key", "test-key")
+     monkeypatch.setattr(settings, "llm_base_url", "http://fake")
+@@ -145,4 +171,4 @@
+                         json={"username": "viewer", "password": "Viewer@123"}).json()["data"]["token"]
+     forbidden = client.post("/api/reports/weekly", json={"days": 7},
+                             headers={"Authorization": f"Bearer {token}"})
+-    assert forbidden.status_code == 403
+\ No newline at end of file
++    assert forbidden.status_code == 403
+diff --git a/backend/tests/test_auth.py b/backend/tests/test_auth.py
+--- a/backend/tests/test_auth.py
++++ b/backend/tests/test_auth.py
+@@ -1,4 +1,39 @@
+ """认证接口测试：负向用例同时断言状态码、业务码与 msg，避免假通过。"""
++import asyncio
++
++import pytest
++from sqlalchemy import create_engine, func, select
++from sqlalchemy.orm import sessionmaker
++
++from app.core.config import settings
++from app.core.database import Base
++from app.main import app, lifespan
++from app.models import User
++
++
++def test_demo_accounts_require_explicit_opt_in(tmp_path, monkeypatch):
++    engine = create_engine(f"sqlite:///{tmp_path.as_posix()}/seed.db")
++    factory = sessionmaker(engine)
++    monkeypatch.setattr("app.main.run_migrations", lambda: Base.metadata.create_all(engine))
++    monkeypatch.setattr("app.main.SessionLocal", factory)
++    monkeypatch.setattr(settings, "jwt_secret", "t" * 32)
++
++    async def start_once():
++        async with lifespan(app):
++            with factory() as db:
++                return db.scalar(select(func.count(User.id)))
++
++    try:
++        monkeypatch.setattr(settings, "seed_demo_users", False)
++        assert asyncio.run(start_once()) == 0
++        monkeypatch.setattr(settings, "seed_demo_users", True)
++        assert asyncio.run(start_once()) == 3
++        assert asyncio.run(start_once()) == 3
++        monkeypatch.setattr(settings, "jwt_secret", "")
++        with pytest.raises(ValueError, match="JWT_SECRET"):
++            asyncio.run(start_once())
++    finally:
++        engine.dispose()
+ 
+ 
+ def login(client, username, password):
+@@ -63,4 +98,4 @@
+ def test_health(client):
+     resp = client.get("/api/health")
+     assert resp.status_code == 200
+-    assert resp.json()["data"]["status"] == "ok"
+\ No newline at end of file
++    assert resp.json()["data"]["status"] == "ok"
+diff --git a/backend/tests/test_forecast.py b/backend/tests/test_forecast.py
+--- a/backend/tests/test_forecast.py
++++ b/backend/tests/test_forecast.py
+@@ -14,9 +14,8 @@
+ def test_seasonal_naive():
+     dates = pd.date_range("2026-01-01", periods=21)
+     series = pd.Series(range(21), index=dates, dtype=float)
+-    pred = seasonal_naive(series, list(dates[14:21]))
+-    # 测试期第 14～20 天，预测取 7～13 天值
+-    assert pred.tolist() == list(range(7, 14))
++    pred = seasonal_naive(series.iloc[:14], 21)
++    assert pred.tolist() == list(range(7, 14)) * 3
+ 
+ 
+ def test_error_metrics_hand():
+@@ -54,9 +53,9 @@
+     series = pd.Series(values, index=dates)
+     train, test = series.iloc[:106], series.iloc[106:]
+     hw = holt_winters(train, 14)
+-    naive = seasonal_naive(series, list(test.index))
++    naive = seasonal_naive(train, len(test))
+     assert len(hw) == 14
+     assert (hw >= 0).all()
+     hw_mae = error_metrics(test.to_numpy(), hw)["mae"]
+     naive_mae = error_metrics(test.to_numpy(), naive)["mae"]
+-    assert hw_mae < naive_mae, f"HW {hw_mae} 应优于朴素 {naive_mae}"
+\ No newline at end of file
++    assert hw_mae < naive_mae, f"HW {hw_mae} 应优于朴素 {naive_mae}"
+diff --git a/backend/tests/test_migrations.py b/backend/tests/test_migrations.py
+new file mode 100644
+--- /dev/null
++++ b/backend/tests/test_migrations.py
+@@ -0,0 +1,40 @@
++"""从含历史结果的首版数据库升级，保留可归属与不可归属的两类预测点。"""
++from datetime import date
++
++from alembic.config import Config
++from sqlalchemy import create_engine, select, text
++from sqlalchemy.orm import Session
++
++from alembic import command
++from app.core.config import BACKEND_DIR
++from app.models import ForecastResult, ForecastRun
++from app.services.forecast_service import get_run
++from scripts.generate_data import generate
++
++
++def test_upgrade_existing_forecast_history(tmp_path, monkeypatch):
++    engine = create_engine(f"sqlite:///{tmp_path.as_posix()}/old.db")
++    monkeypatch.setattr("app.core.database.engine", engine)
++    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
++    try:
++        command.upgrade(cfg, "a0257ec18a4d")
++        day = date(2026, 11, 6)
++        with Session(engine) as db:
++            generate(db, days=1, end_date=day)
++            for run_id, dish_id in [(1, 1), (2, None)]:
++                db.add(ForecastRun(id=run_id, dish_id=dish_id, target_start=day,
++                                   target_end=day, model="historical"))
++                db.flush()
++                db.execute(text("INSERT INTO forecast_result "
++                                "(run_id,date,slot,predicted_qty,lower,upper) "
++                                "VALUES (:run_id,:day,'lunch',10,8,12)"), {"run_id": run_id, "day": day})
++            db.commit()
++        command.upgrade(cfg, "head")
++        with Session(engine) as db:
++            rows = db.scalars(select(ForecastResult).order_by(ForecastResult.id)).all()
++            assert [(r.dish_id, r.predicted_qty) for r in rows] == [(1, 10), (None, 10)]
++            assert get_run(db, 1)["series"][0]["dish_id"] == 1
++            assert get_run(db, 2)["unassigned_points"] == 1
++            assert get_run(db, 2)["series"] == []
++    finally:
++        engine.dispose()
+diff --git a/backend/tests/test_runs_api.py b/backend/tests/test_runs_api.py
+--- a/backend/tests/test_runs_api.py
++++ b/backend/tests/test_runs_api.py
+@@ -1,4 +1,9 @@
+ """预测与优化接口集成测试：机制、权限、确定性、约束。"""
++from datetime import date, datetime, time
++
++from sqlalchemy import select, update
++
++from app.models import Order, OrderItem, WasteRecord
+ 
+ 
+ def test_forecast_single_dish(client_with_long_data):
+@@ -23,6 +28,33 @@
+     assert resp.status_code == 400
+     assert resp.json()["code"] == 1001
+     assert "数据跨度不足" in resp.json()["msg"]
++
++
++def test_future_sales_cannot_change_fixed_origin_predictions(client_with_long_data):
++    client, engine = client_with_long_data
++    params = {"dish_id": 1, "horizon": 14}
++
++    def forecast():
++        response = client.post("/api/forecast/runs", json=params)
++        assert response.status_code == 200
++        run = response.json()["data"]
++        return client.get(f"/api/forecast/runs/{run['run_id']}").json()["data"]
++
++    before = forecast()
++    first_day = date.fromisoformat(before["target_start"])
++    held_out = select(Order.id).where(Order.dining_time >= datetime.combine(first_day, time.min))
++    with engine.begin() as conn:
++        conn.execute(update(OrderItem).where(OrderItem.order_id.in_(held_out))
++                     .values(quantity=OrderItem.quantity + 100))
++        conn.execute(update(WasteRecord).where(WasteRecord.date >= first_day)
++                     .values(wasted_qty=WasteRecord.wasted_qty + 100))
++    after = forecast()
++    assert before["params"]["prep_suggestions"] == after["params"]["prep_suggestions"]
++    assert before["mae"] != after["mae"]
++    for old, new in zip(before["series"], after["series"], strict=True):
++        for a, b in zip(old["points"], new["points"], strict=True):
++            for field in ("date", "predicted", "lower", "upper"):
++                assert a[field] == b[field]
+ 
+ 
+ def test_forecast_requires_manager(client_with_long_data):
+@@ -69,4 +101,4 @@
+     resp = client.post("/api/optimization/runs", json={"period_days": 3})
+     assert resp.status_code == 400
+     assert resp.json()["code"] == 1001
+-    assert "参数校验失败" in resp.json()["msg"]
+\ No newline at end of file
++    assert "参数校验失败" in resp.json()["msg"]
+diff --git a/frontend/package-lock.json b/frontend/package-lock.json
+--- a/frontend/package-lock.json
++++ b/frontend/package-lock.json
+@@ -10,6 +10,7 @@
+       "dependencies": {
+         "@element-plus/icons-vue": "^2.3.2",
+         "axios": "^1.21.0",
++        "dompurify": "^3.5.1",
+         "echarts": "^6.1.0",
+         "element-plus": "^2.14.8",
+         "marked": "^18.1.3",
+@@ -464,6 +465,13 @@
+       "dependencies": {
+         "@types/lodash": "*"
+       }
++    },
++    "node_modules/@types/trusted-types": {
++      "version": "2.0.7",
++      "resolved": "https://registry.npmjs.org/@types/trusted-types/-/trusted-types-2.0.7.tgz",
++      "integrity": "sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==",
++      "license": "MIT",
++      "optional": true
+     },
+     "node_modules/@types/web-bluetooth": {
+       "version": "0.0.21",
+@@ -1023,6 +1031,15 @@
+       "license": "Apache-2.0",
+       "engines": {
+         "node": ">=8"
++      }
++    },
++    "node_modules/dompurify": {
++      "version": "3.5.1",
++      "resolved": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.1.tgz",
++      "integrity": "sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==",
++      "license": "(MPL-2.0 OR Apache-2.0)",
++      "optionalDependencies": {
++        "@types/trusted-types": "^2.0.7"
+       }
+     },
+     "node_modules/dunder-proto": {
+diff --git a/frontend/package.json b/frontend/package.json
+--- a/frontend/package.json
++++ b/frontend/package.json
+@@ -12,6 +12,7 @@
+   "dependencies": {
+     "@element-plus/icons-vue": "^2.3.2",
+     "axios": "^1.21.0",
++    "dompurify": "^3.5.1",
+     "echarts": "^6.1.0",
+     "element-plus": "^2.14.8",
+     "marked": "^18.1.3",
+diff --git a/frontend/scripts/ui_check.mjs b/frontend/scripts/ui_check.mjs
+--- a/frontend/scripts/ui_check.mjs
++++ b/frontend/scripts/ui_check.mjs
+@@ -7,7 +7,7 @@
+ import { fileURLToPath } from 'node:url'
+ 
+ const __dirname = path.dirname(fileURLToPath(import.meta.url))
+-const shotDir = path.resolve(__dirname, '../../.run/ui')
++const shotDir = process.env.UI_SCREENSHOT_DIR || path.resolve(__dirname, '../../.run/ui')
+ fs.mkdirSync(shotDir, { recursive: true })
+ 
+ const edgeCandidates = [
+@@ -26,7 +26,7 @@
+   console.log(`[${cond ? 'PASS' : 'FAIL'}] ${name}${detail ? `（${detail}）` : ''}`)
+ }
+ 
+-const base = 'http://127.0.0.1:5173'
++const base = process.env.UI_BASE_URL || 'http://127.0.0.1:5173'
+ const browser = await chromium.launch({ executablePath, headless: true })
+ try {
+   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+@@ -37,15 +37,15 @@
+   check('路由守卫拦截未登录', page.url().endsWith('/login'))
+ 
+   // 2. 错误密码 → 明确错误提示
+-  await page.fill('input[placeholder="admin"]', 'admin')
+-  await page.fill('input[placeholder="Admin@123"]', 'wrong-pass')
++  await page.fill('input[placeholder="请输入账号"]', 'admin')
++  await page.fill('input[type="password"]', 'wrong-pass')
+   await page.click('button:has-text("登录")')
+   await page.waitForSelector('.el-message--error', { timeout: 10000 })
+   const errText = await page.locator('.el-message--error').textContent()
+   check('错误登录提示明确', errText.includes('用户名或密码错误'), errText.trim())
+ 
+   // 3. 正确登录 → 经营大屏
+-  await page.fill('input[placeholder="Admin@123"]', 'Admin@123')
++  await page.fill('input[type="password"]', 'Admin@123')
+   await page.click('button:has-text("登录")')
+   await page.waitForURL('**/dashboard', { timeout: 10000 })
+   await page.waitForFunction(
+@@ -57,7 +57,7 @@
+ 
+   // 4. KPI 数字与 API 一致
+   const token = await page.evaluate(() => localStorage.getItem('token'))
+-  const resp = await page.request.get('http://127.0.0.1:8000/api/dashboard/overview', {
++  const resp = await page.request.get(`${base}/api/dashboard/overview`, {
+     headers: { Authorization: `Bearer ${token}` },
+   })
+   const kpis = (await resp.json()).data.kpis
+@@ -97,7 +97,7 @@
+ 
+   // 8. 预测备餐页：预置一次单菜品运行后走查渲染
+   const token2 = await page.evaluate(() => localStorage.getItem('token'))
+-  await page.request.post('http://127.0.0.1:8000/api/forecast/runs', {
++  await page.request.post(`${base}/api/forecast/runs`, {
+     headers: { Authorization: `Bearer ${token2}` },
+     data: { dish_id: 1, horizon: 14 },
+   })
+@@ -124,7 +124,7 @@
+ 
+   // 10. 智能助手页（规则模式会话，避免依赖外网）
+   const api = async (path, method = 'get', data) => {
+-    const resp = await page.request[method](`http://127.0.0.1:8000${path}`, {
++    const resp = await page.request[method](`${base}${path}`, {
+       headers: { Authorization: `Bearer ${token2}` },
+       data,
+     })
+@@ -132,7 +132,7 @@
+   }
+   const sess = (await api('/api/agent/sessions', 'post', { mode: 'rule', title: 'UI 检查会话' })).data
+   // SSE 接口返回事件流，不能按 JSON 解析
+-  await page.request.post(`http://127.0.0.1:8000/api/agent/sessions/${sess.id}/messages`, {
++  await page.request.post(`${base}/api/agent/sessions/${sess.id}/messages`, {
+     headers: { Authorization: `Bearer ${token2}` },
+     data: { content: '看看最近的经营指标' },
+   })
+diff --git a/frontend/src/api/types.ts b/frontend/src/api/types.ts
+--- a/frontend/src/api/types.ts
++++ b/frontend/src/api/types.ts
+@@ -193,12 +193,14 @@
+ }
+ 
+ export interface ForecastRunDetail {
++  unassigned_points?: number
+   id: number
+   dish_id: number | null
+   model: string
+   mae: number | null
+   mape: number | null
+   params: {
++    training_end?: string
+     horizon?: number
+     safety_factor?: number
+     fallback_count?: number
+@@ -367,4 +369,4 @@
+   imported: number
+   error_count: number
+   errors: { row: number; msg: string }[]
+-}
+\ No newline at end of file
++}
+diff --git a/frontend/src/components/ChartPanel.vue b/frontend/src/components/ChartPanel.vue
+--- a/frontend/src/components/ChartPanel.vue
++++ b/frontend/src/components/ChartPanel.vue
+@@ -1,17 +1,23 @@
+ <script setup lang="ts">
+-import * as echarts from 'echarts'
++import type { EChartsOption } from 'echarts'
++import { BarChart, HeatmapChart, LineChart, PieChart, ScatterChart } from 'echarts/charts'
++import { GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, VisualMapComponent } from 'echarts/components'
++import { init, use, type EChartsType } from 'echarts/core'
++import { CanvasRenderer } from 'echarts/renderers'
+ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+ 
+-const props = defineProps<{ option: echarts.EChartsOption; height?: string }>()
++use([CanvasRenderer, BarChart, HeatmapChart, LineChart, PieChart, ScatterChart,
++  GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, VisualMapComponent])
++const props = defineProps<{ option: EChartsOption; height?: string }>()
+ const el = ref<HTMLDivElement>()
+-let chart: echarts.ECharts | null = null
++let chart: EChartsType | null = null
+ 
+ function resize() {
+   chart?.resize()
+ }
+ 
+ onMounted(() => {
+-  chart = echarts.init(el.value!)
++  chart = init(el.value!)
+   chart.setOption(props.option)
+   window.addEventListener('resize', resize)
+ })
+@@ -30,4 +36,4 @@
+ 
+ <template>
+   <div ref="el" :style="{ height: height || '320px', width: '100%' }" />
+-</template>
+\ No newline at end of file
++</template>
+diff --git a/frontend/src/views/DishesView.vue b/frontend/src/views/DishesView.vue
+--- a/frontend/src/views/DishesView.vue
++++ b/frontend/src/views/DishesView.vue
+@@ -85,9 +85,10 @@
+   }
+   return {
+     tooltip: {
++      renderMode: 'richText',
+       formatter: (p: unknown) => {
+-        const v = (p as { value: number[] }).value
+-        return `${v[3]}<br/>销量：${v[0]}　毛利率：${v[1]}%<br/>营收：¥${v[2].toLocaleString()}`
++        const v = (p as { value: [number, number, number, string] }).value
++        return `${v[3]}\n销量：${v[0]}　毛利率：${v[1]}%\n营收：¥${v[2].toLocaleString()}`
+       },
+     },
+     legend: { data: Object.keys(QUADRANT_COLORS) },
+@@ -398,4 +399,4 @@
+   font-weight: 600;
+   margin-bottom: 8px;
+ }
+-</style>
+\ No newline at end of file
++</style>
+diff --git a/frontend/src/views/ForecastView.vue b/frontend/src/views/ForecastView.vue
+--- a/frontend/src/views/ForecastView.vue
++++ b/frontend/src/views/ForecastView.vue
+@@ -95,9 +95,9 @@
+   return {
+     hw,
+     nv,
+-    improveMae: (nv.mae - hw.mae) / nv.mae,
++    improveMae: nv.mae > 0 ? (nv.mae - hw.mae) / nv.mae : null,
+     improveMape:
+-      hw.mape != null && nv.mape != null ? (nv.mape - hw.mape) / nv.mape : null,
++      hw.mape != null && nv.mape != null && nv.mape > 0 ? (nv.mape - hw.mape) / nv.mape : null,
+   }
+ })
+ 
+@@ -187,7 +187,7 @@
+         <el-card>
+           <div class="kpi-label">MAE 改进</div>
+           <div class="kpi-value" style="color: #67c23a">
+-            {{ comparison.improveMae >= 0 ? '+' : '' }}{{ pct(comparison.improveMae) }}
++            {{ comparison.improveMae != null && comparison.improveMae > 0 ? '+' : '' }}{{ pct(comparison.improveMae) }}
+           </div>
+         </el-card>
+       </el-col>
+@@ -210,8 +210,11 @@
+     <el-card v-if="detail" style="margin-bottom: 16px">
+       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px">
+         <span style="font-weight: 600">
+-          回测区间 {{ detail.target_start }} ～ {{ detail.target_end }}（虚线为预测，点线为 95% 区间）
++          回测区间 {{ detail.target_start }} ～ {{ detail.target_end }}
++          <small v-if="detail.params.training_end">训练截至 {{ detail.params.training_end }}，点线为训练期周波动参考带</small>
++          <small v-else>历史回测口径，点线按测试期残差计算</small>
+         </span>
++        <span v-if="detail.unassigned_points">已保留 {{ detail.unassigned_points }} 个缺少菜品归属的历史预测点。</span>
+         <el-select v-model="seriesKey" filterable style="width: 260px" placeholder="选择菜品与时段">
+           <el-option
+             v-for="opt in seriesOptions"
+@@ -277,4 +280,4 @@
+   font-weight: 600;
+   margin-bottom: 8px;
+ }
+-</style>
+\ No newline at end of file
++</style>
+diff --git a/frontend/src/views/LoginView.vue b/frontend/src/views/LoginView.vue
+--- a/frontend/src/views/LoginView.vue
++++ b/frontend/src/views/LoginView.vue
+@@ -40,14 +40,14 @@
+       </p>
+       <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="onSubmit">
+         <el-form-item label="账号" prop="username">
+-          <el-input v-model="form.username" placeholder="admin" size="large" />
++          <el-input v-model="form.username" placeholder="请输入账号" size="large" />
+         </el-form-item>
+         <el-form-item label="密码" prop="password">
+           <el-input
+             v-model="form.password"
+             type="password"
+             show-password
+-            placeholder="Admin@123"
++            placeholder="请输入密码"
+             size="large"
+             @keyup.enter="onSubmit"
+           />
+@@ -62,9 +62,6 @@
+           登录
+         </el-button>
+       </el-form>
+-      <p style="color: #909399; font-size: 12px; text-align: center; margin-bottom: 0">
+-        演示账号：admin / Admin@123
+-      </p>
+     </el-card>
+   </div>
+ </template>
+\ No newline at end of file
+diff --git a/frontend/src/views/ReportsView.vue b/frontend/src/views/ReportsView.vue
+--- a/frontend/src/views/ReportsView.vue
++++ b/frontend/src/views/ReportsView.vue
+@@ -2,6 +2,7 @@
+ import { computed, onMounted, ref } from 'vue'
+ import { ElMessage } from 'element-plus'
+ import { marked } from 'marked'
++import DOMPurify from 'dompurify'
+ import { fetchReport, fetchReports, generateWeekly } from '../api/reports'
+ import type { ReportDetail, ReportInfo } from '../api/types'
+ import { useAuthStore } from '../stores/auth'
+@@ -16,7 +17,12 @@
+ const generating = ref(false)
+ 
+ const html = computed(() =>
+-  detail.value ? (marked.parse(detail.value.content_md, { async: false }) as string) : '',
++  detail.value ? DOMPurify.sanitize(marked.parse(detail.value.content_md, { async: false }), {
++    ALLOWED_TAGS: ['h1', 'h2', 'h3', 'p', 'table', 'thead', 'tbody', 'th', 'tr', 'td',
++      'ul', 'ol', 'li', 'strong', 'em', 'code', 'br', 'blockquote'],
++    ALLOWED_ATTR: [],
++    ALLOW_DATA_ATTR: false,
++  }) : '',
+ )
+ 
+ async function loadList() {
+@@ -152,4 +158,4 @@
+   border-left: 3px solid #dcdfe6;
+   color: #909399;
+ }
+-</style>
+\ No newline at end of file
++</style>

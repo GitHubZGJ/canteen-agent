@@ -1,0 +1,842 @@
+{
+  "release": "膳见 · 食堂助手 1.0.0",
+  "checked_utc": "2026-12-21",
+  "target": "Windows x64，实测 Windows 11 家庭版中文版",
+  "limits": [
+    "未进行 Authenticode 签名。",
+    "安装程序使用 /S /PORTABLE 解包并逐文件核对，未向用户系统安装或写入快捷方式、卸载注册表。",
+    "真实外部模型未调用。验收使用本机回环契约桩模拟 503 和恢复。",
+    "测试使用全新模拟数据和虚构 CSV。其他电脑、真实营业数据与实际收益待确认。"
+  ],
+  "artifacts": {
+    "installer": {
+      "path": "desktop/dist/膳见-安装程序.exe",
+      "bytes": 67291319,
+      "sha256": "19b26c8f2aff51a8b386a713050457b0e60b101ddd4a962b6806abd96f8bade6"
+    },
+    "launcher": {
+      "path": "desktop/dist/CanteenDesk/膳见.exe",
+      "bytes": 52736,
+      "sha256": "f2b6c68122484865bee00699e6ba1a6d9587a8d81fc719aec2594f80f8020371"
+    },
+    "file_count": 7328,
+    "unpacked_file_bytes": 352052820,
+    "source_files_verified": 82,
+    "source_scope": "逐文件核对 backend/app 及 alembic 的 Python 文件、CSV 模板和 desktop/server.py。安装包解包后另与整个应用目录逐文件核对。",
+    "sample": {
+      "dates": [
+        "2026-05-11",
+        "2026-11-06"
+      ],
+      "counts": {
+        "canteen": 2,
+        "stall": 8,
+        "dish": 120,
+        "orders": 259949,
+        "order_item": 416035,
+        "review": 21091,
+        "waste_record": 21600,
+        "user": 0,
+        "agent_session": 0,
+        "agent_message": 0,
+        "tool_call_log": 0,
+        "report": 0,
+        "operation_log": 0
+      },
+      "revision": "fc52ea6a04d1"
+    },
+    "only_database": "service/sample.db",
+    "quick_check": "ok",
+    "foreign_key_violations": 0,
+    "private_configuration_found": false
+  },
+  "tools": {
+    "runtime": "CPython 3.12.10 embeddable amd64",
+    "sdk": "Microsoft.Web.WebView2 1.0.4022.49",
+    "installer": "NSIS 3.13",
+    "frontend": "Vite 8.3.8, desktop mode",
+    "python_packages": 38
+  },
+  "regression": {
+    "backend": {
+      "passed": 177,
+      "seconds": 137.44,
+      "seed": 42,
+      "properties": 71,
+      "valid": 1664,
+      "invalid": 51,
+      "explicit_examples": 46,
+      "warnings_as_errors": [
+        "sqlalchemy.exc.SAWarning",
+        "sqlalchemy.exc.SADeprecationWarning"
+      ]
+    },
+    "desktop_service": {
+      "passed": 8,
+      "seed": 42,
+      "properties": 5,
+      "valid": 109,
+      "invalid": 0,
+      "explicit_examples": 0
+    },
+    "node": {
+      "passed": 11
+    },
+    "business_m1_to_m4": [
+      10,
+      17,
+      15,
+      12
+    ],
+    "edge_passed": 49,
+    "compose_groups": 8,
+    "code_checks": [
+      "pip check",
+      "Ruff backend + desktop",
+      "vue-tsc --noEmit --noUnusedLocals --noUnusedParameters",
+      "Web / desktop production build",
+      "scan_secrets.py",
+      "git diff --check"
+    ],
+    "duplication": {
+      "scope": "backend/app, backend/scripts, backend/tests, frontend/src, frontend/scripts, desktop (excluding dist, node_modules, __pycache__)",
+      "suffixes": [
+        ".py",
+        ".ts",
+        ".vue",
+        ".mjs",
+        ".cs",
+        ".nsi"
+      ],
+      "raw": "lines=14185 duplicate_lines=87",
+      "initial_lines": 7154,
+      "initial_duplicate_lines": 214,
+      "now_lines": 14185,
+      "now_duplicate_lines": 87,
+      "duplicate_reduction_percent": 59.35
+    }
+  },
+  "startup": {
+    "method": "同一构建各复制到新目录，仅对照副本省略第三方预编译缓存。交替先后顺序。每次新建便携数据目录，含启动、示例库复制、页面渲染、输入框可用与自动检测耗时。不含解包及复制程序目录，不清除系统文件缓存。",
+    "command": "python desktop/verify.py --startup-pairs 3",
+    "seconds": [
+      {
+        "source": 8.938,
+        "precompiled": 5.047
+      },
+      {
+        "precompiled": 5.25,
+        "source": 9.188
+      },
+      {
+        "source": 8.781,
+        "precompiled": 5.297
+      }
+    ],
+    "medians": {
+      "source": 8.938,
+      "precompiled": 5.25
+    },
+    "speedup": 1.7024761904761907,
+    "reduction_percent": 41.26
+  },
+  "native_command": "python desktop/verify.py --installer --screenshots .run/desktop-release-ui",
+  "native_checks": [
+    "安装包校验和及独立解包逐文件比对，7328 个文件",
+    "真实 Windows 窗口和独立服务已启动，普通请求被拒绝，耗时 4.45 秒",
+    "重复启动复用原窗口",
+    "示例食堂、7 个经营入口、180 天数据截止日和对话输入框",
+    "Ctrl+B 折叠与还原、Ctrl+K 搜索空结果、键盘跳转和看板六项指标",
+    "快捷问题、Shift+Enter、真实流式会话、自动命名、工具详情、关联看板与营收对账",
+    "Ctrl+N、会话草稿隔离、历史搜索、预警页签定位及周报入库和展示",
+    "设置、6 条快捷键、明文远程地址拦截、对话框键盘关闭",
+    "在线备份返回完整 SQLite 文件，65331200 字节",
+    "随包 NumPy、pandas、statsmodels 完成 14 天单菜回测并在预测页展示",
+    "Windows 原生另存为及文件内容校验 db",
+    "Windows 原生另存为及文件内容校验 csv",
+    "Windows 原生另存为及文件内容校验 md",
+    "提交切换至我的食堂",
+    "切换后旧服务已停止",
+    "空白工作区导入菜品和订单，无效行不建档，助手核对 3 份 × 9.50 元",
+    "提交切换至示例食堂",
+    "切换后旧服务已停止",
+    "正常关窗并释放独立本机端口",
+    "个人工作区仅含导入的食堂、档口和一单 28.50 元，来源为 CSV",
+    "真实 Windows 窗口和独立服务已启动，普通请求被拒绝，耗时 3.36 秒",
+    "重复启动复用原窗口",
+    "重启后恢复工作区、三段会话及工具审计",
+    "确认保存本机模拟连接",
+    "切换后旧服务已停止",
+    "模型凭据文件与运行日志中均无明文测试密钥",
+    "模拟 503 触发当轮回退，模型标识保持准确，下一轮恢复",
+    "已保存的密钥无回显，确认停用模型",
+    "切换后旧服务已停止",
+    "停用模型已删除工作区凭据文件",
+    "停用连接后继续旧模型对话会新建本地会话，原历史不混入",
+    "正常关窗并释放独立本机端口",
+    "回环模型只收到两次预期请求，规则会话未发送，凭据及 8 个工具定义正确",
+    "各工作区的账户、订单量、外键和数据库一致性"
+  ],
+  "compose_checks": [
+    "默认端口仅绑定回环地址，验收使用随机项目、临时卷、临时端口和离线配置",
+    "静态资源编码协商与逐字节核对，全站 55 个 JS/CSS 响应体 1893822 → 577706 字节，其中入口 4 个 610907 → 141005 字节",
+    "SPA 路由、Nginx 代理、健康检查与登录",
+    "新卷生成 77647 单并加载经营看板",
+    "超过 1 MiB 的 CSV 成功导入，5 MiB 加 1 字节由应用拒绝",
+    "回测、规则 SSE、两条工具审计、唯一草稿、周报",
+    "带回测历史重建后看板与新来源更新，原回测详情和归档周报保持不变",
+    "后端重启后原令牌与周报仍可用"
+  ],
+  "desktop_properties": [
+    {
+      "file": "desktop/test_server.py",
+      "name": "test_nonmatching_and_duplicate_headers_never_reach_app",
+      "line": 38,
+      "valid": 40,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "desktop/test_server.py",
+      "name": "test_native_navigation_and_same_origin_preserve_stream",
+      "line": 57,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "desktop/test_server.py",
+      "name": "test_opening_and_reopening_preserve_both_workspaces",
+      "line": 69,
+      "valid": 15,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "desktop/test_server.py",
+      "name": "test_interrupted_first_copy_is_retryable",
+      "line": 86,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "desktop/test_server.py",
+      "name": "test_unknown_workspace_is_never_a_path",
+      "line": 105,
+      "valid": 30,
+      "invalid": 0,
+      "examples": 0
+    }
+  ],
+  "backend_properties": [
+    {
+      "file": "backend/tests/test_agent_api.py",
+      "name": "test_overlapping_messages_cannot_interleave_history",
+      "line": 74,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_agent_api.py",
+      "name": "test_failed_stream_releases_turn_and_rejects_blank_content",
+      "line": 114,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_repeated_write_and_provider_failure_keep_one_draft_and_history",
+      "line": 71,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_empty_catalog_cannot_create_unsubstantiated_draft",
+      "line": 88,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_provider_failure_after_report_does_not_replay_weekly",
+      "line": 100,
+      "valid": 5,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_tool_budget_counts_individual_calls_even_in_one_reply",
+      "line": 115,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_invalid_provider_args_never_use_default_write_arguments",
+      "line": 130,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_stream_close_after_success_preserves_audited_result",
+      "line": 169,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_revoked_turn_cannot_write_or_continue_after_wait",
+      "line": 183,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_audit_insert_failure_rolls_back_business_write",
+      "line": 205,
+      "valid": 20,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_analysis_api.py",
+      "name": "test_raw_reconciliation_includes_the_entire_last_second",
+      "line": 151,
+      "valid": 15,
+      "invalid": 0,
+      "examples": 3
+    },
+    {
+      "file": "backend/tests/test_analysis_api.py",
+      "name": "test_slow_mover_audit_uses_real_menu_size_and_calendar_days",
+      "line": 177,
+      "valid": 45,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_auth.py",
+      "name": "test_session_version_advances_only_on_committed_password_changes",
+      "line": 134,
+      "valid": 20,
+      "invalid": 1,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_auth.py",
+      "name": "test_login_window_tracks_only_recent_account_failures",
+      "line": 170,
+      "valid": 30,
+      "invalid": 1,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_cache_properties.py",
+      "name": "test_external_commits_and_rollbacks_follow_exact_state",
+      "line": 31,
+      "valid": 20,
+      "invalid": 4,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_cache_properties.py",
+      "name": "test_default_range_and_hourly_facts_share_one_snapshot",
+      "line": 106,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_cache_properties.py",
+      "name": "test_identity_map_cannot_pollute_shared_dish_cache",
+      "line": 141,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_cache_properties.py",
+      "name": "test_report_reads_one_snapshot_across_sections",
+      "line": 166,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_cache_properties.py",
+      "name": "test_report_origin_follows_only_accepted_batches_and_preserves_archives",
+      "line": 198,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_catalog_bootstrap.py",
+      "name": "test_only_valid_unique_rows_may_create_catalog",
+      "line": 36,
+      "valid": 18,
+      "invalid": 2,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_catalog_bootstrap.py",
+      "name": "test_bad_catalog_names_cannot_create_any_rows",
+      "line": 62,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_data_api.py",
+      "name": "test_imported_review_is_plain_text_in_weekly_and_actions_are_audited",
+      "line": 20,
+      "valid": 9,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_data_api.py",
+      "name": "test_import_orders_with_duplicate",
+      "line": 89,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_development_tools.py",
+      "name": "test_cloned_clients_keep_separate_state",
+      "line": 23,
+      "valid": 5,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_development_tools.py",
+      "name": "test_retire_rechecks_ownership_after_sharing_conflicts",
+      "line": 81,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_development_tools.py",
+      "name": "test_scan_covers_config_and_source_without_echoing_values",
+      "line": 150,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_development_tools.py",
+      "name": "test_live_check_never_accepts_incomplete_or_fallback_events",
+      "line": 169,
+      "valid": 40,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_development_tools.py",
+      "name": "test_probe_does_not_log_provider_response",
+      "line": 200,
+      "valid": 25,
+      "invalid": 0,
+      "examples": 4
+    },
+    {
+      "file": "backend/tests/test_development_tools.py",
+      "name": "test_paired_timing_rejects_incomplete_or_nonequivalent_runs",
+      "line": 222,
+      "valid": 30,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_forecast.py",
+      "name": "test_model_cache_equals_fresh_fit_and_is_mutation_safe",
+      "line": 62,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_forecast.py",
+      "name": "test_fixed_origin_repeats_last_training_week",
+      "line": 72,
+      "valid": 100,
+      "invalid": 7,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_forecast.py",
+      "name": "test_zero_demand_changes_mae_but_does_not_enter_mape",
+      "line": 79,
+      "valid": 40,
+      "invalid": 3,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_forecast.py",
+      "name": "test_training_eligibility_requires_both_volume_and_active_days",
+      "line": 95,
+      "valid": 32,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_generator.py",
+      "name": "test_interrupted_rebuild_preserves_previous_generation",
+      "line": 69,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_generator.py",
+      "name": "test_rebuild_preserves_forecast_identity_or_rolls_back",
+      "line": 116,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 3
+    },
+    {
+      "file": "backend/tests/test_generator.py",
+      "name": "test_silently_skipped_insert_cannot_commit_incomplete_dataset",
+      "line": 167,
+      "valid": 14,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_audit_clock_uses_configured_business_timezone",
+      "line": 44,
+      "valid": 24,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_invalid_timezone_fails_early",
+      "line": 54,
+      "valid": 100,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_invalid_association_has_no_side_effect",
+      "line": 74,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_dates_outside_a_computable_window_are_rejected",
+      "line": 89,
+      "valid": 16,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_invalid_amounts_and_nutrition_leave_valid_rows_intact",
+      "line": 114,
+      "valid": 15,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_nonfinite_nested_content_cannot_persist_or_poison_history",
+      "line": 132,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_empty_ranges_are_serializable_and_balanced",
+      "line": 155,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_overflowing_order_does_not_lose_valid_neighbor",
+      "line": 177,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_malformed_csv_is_a_controlled_error",
+      "line": 197,
+      "valid": 18,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_duplicate_names_cannot_silently_route_to_last_row",
+      "line": 208,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_legacy_database.py",
+      "name": "test_known_layouts_upgrade_without_losing_data",
+      "line": 40,
+      "valid": 20,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_legacy_database.py",
+      "name": "test_unknown_replacement_is_never_stamped_or_dropped",
+      "line": 88,
+      "valid": 5,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_legacy_database.py",
+      "name": "test_interrupted_upgrade_cannot_leave_a_marker_or_partial_ddl",
+      "line": 116,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_metrics.py",
+      "name": "test_kpi_ratios_are_scale_invariant_and_missing_values_stay_undefined",
+      "line": 42,
+      "valid": 40,
+      "invalid": 1,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_migrations.py",
+      "name": "test_upgrade_existing_forecast_history",
+      "line": 24,
+      "valid": 12,
+      "invalid": 2,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_migrations.py",
+      "name": "test_already_upgraded_not_null_layout_keeps_points",
+      "line": 63,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_optimization.py",
+      "name": "test_stall_quota_removes_lowest_eligible_first",
+      "line": 74,
+      "valid": 32,
+      "invalid": 3,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_portfolio.py",
+      "name": "test_equal_revenues_use_exact_cumulative_boundaries_and_deterministic_ties",
+      "line": 45,
+      "valid": 100,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_portfolio.py",
+      "name": "test_slow_moving_rule_uses_the_last_seven_days_and_a_strict_threshold",
+      "line": 94,
+      "valid": 100,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_training_cutoff_and_independent_runs",
+      "line": 42,
+      "valid": 16,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_read_only_tools_cannot_persist",
+      "line": 80,
+      "valid": 100,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_empty_forecast_lookup_is_read_only",
+      "line": 91,
+      "valid": 66,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_signing_key_boundary",
+      "line": 104,
+      "valid": 100,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_startup_seeds_only_empty_opted_in_database",
+      "line": 115,
+      "valid": 14,
+      "invalid": 1,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_csv_row_conservation_and_header_normalization",
+      "line": 141,
+      "valid": 30,
+      "invalid": 12,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_menu_order_quota_and_weight_scale",
+      "line": 159,
+      "valid": 40,
+      "invalid": 3,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_invalid_weight_vectors_are_rejected",
+      "line": 174,
+      "valid": 4,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_dashboard_conservation_and_date_boundaries",
+      "line": 181,
+      "valid": 24,
+      "invalid": 6,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_partial_nutrition_counts_only_known_servings",
+      "line": 210,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_sales_rollup.py",
+      "name": "test_rollups_match_independent_sql_through_edits_and_rollback",
+      "line": 77,
+      "valid": 30,
+      "invalid": 4,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_sales_rollup.py",
+      "name": "test_replace_conflict_invalidates_displaced_day_and_repairs_old_databases",
+      "line": 123,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_suggestions_api.py",
+      "name": "test_status_sequence_matches_model",
+      "line": 110,
+      "valid": 18,
+      "invalid": 1,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_suggestions_api.py",
+      "name": "test_competing_reviews_claim_only_one_transition",
+      "line": 138,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_suggestions_api.py",
+      "name": "test_concurrent_review_never_splits_header_and_events",
+      "line": 152,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_suggestions_api.py",
+      "name": "test_evaluation_without_two_complete_windows_rolls_back",
+      "line": 197,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 2
+    }
+  ],
+  "runtime_dependencies": {
+    "alembic": "1.20.1",
+    "annotated-doc": "0.0.5",
+    "annotated-types": "0.8.0",
+    "anyio": "4.16.0",
+    "bcrypt": "5.0.0",
+    "certifi": "2026.10.23",
+    "click": "8.5.1",
+    "fastapi": "0.162.2",
+    "formulaic": "1.2.2",
+    "h11": "0.16.0",
+    "httpcore": "1.0.9",
+    "httpx": "0.28.1",
+    "idna": "3.20",
+    "interface-meta": "2.0.1",
+    "mako": "1.4.3",
+    "markupsafe": "3.0.4",
+    "narwhals": "2.28.0",
+    "numpy": "2.5.4",
+    "opentelemetry-api": "1.45.2",
+    "packaging": "26.3",
+    "pandas": "3.1.1",
+    "patsy": "1.0.3",
+    "pydantic": "2.14.3",
+    "pydantic-core": "2.50.4",
+    "pydantic-settings": "2.16.2",
+    "pyjwt": "2.15.1",
+    "python-dateutil": "4.0.0",
+    "python-dotenv": "1.2.4",
+    "python-multipart": "0.0.33",
+    "scipy": "1.18.1",
+    "sqlalchemy": "2.1.8",
+    "starlette": "1.10.0",
+    "statsmodels": "0.15.0",
+    "typing-extensions": "4.16.0",
+    "typing-inspection": "0.4.5",
+    "tzdata": "2026.6",
+    "uvicorn": "0.54.0",
+    "wrapt": "2.5.2"
+  }
+}

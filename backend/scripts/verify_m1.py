@@ -11,22 +11,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect
 
-from app.core.database import SessionLocal, engine
+from app.core.database import Base, SessionLocal, engine
 from app.main import app
 from app.models import Canteen, Dish, Order, OrderItem, Review, Stall, WasteRecord
-
-RESULTS = []
-
-
-def check(name: str, cond: bool, detail: str = "") -> None:
-    RESULTS.append(cond)
-    print(f"[{'PASS' if cond else 'FAIL'}] {name}" + (f"（{detail}）" if detail else ""))
+from scripts.verification import Checks
 
 
 def main() -> None:
+    check = Checks()
     with TestClient(app) as client:  # 触发 lifespan：迁移 + 默认用户播种
-        names = [n for n in inspect(engine).get_table_names() if n != "alembic_version"]
-        check("19 张业务表齐全", len(names) == 19, f"实际 {len(names)}")
+        inspector = inspect(engine)
+        names = set(inspector.get_table_names())
+        missing = {name: sorted(set(table.columns.keys()) -
+                                {col["name"] for col in inspector.get_columns(name)})
+                   if name in names else ["缺表"] for name, table in Base.metadata.tables.items()}
+        missing = {name: columns for name, columns in missing.items() if columns}
+        check(f"{len(Base.metadata.tables)} 张业务表及模型字段齐全",
+              "dataset_epoch" in Base.metadata.tables and not missing, str(missing))
 
         with SessionLocal() as db:
             counts = {m.__tablename__: db.query(m).count() for m in
@@ -60,9 +61,7 @@ def main() -> None:
         r = client.get("/api/health")
         check("健康检查", r.status_code == 200 and r.json()["data"]["status"] == "ok")
 
-    failed = RESULTS.count(False)
-    print(f"\n合计 {len(RESULTS)} 项，失败 {failed} 项")
-    sys.exit(1 if failed else 0)
+    check.finish()
 
 
 if __name__ == "__main__":

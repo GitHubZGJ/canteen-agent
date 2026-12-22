@@ -1,27 +1,13 @@
-"""共享查询帧：服务层唯一的 SQL 聚合入口，输出 pandas DataFrame。
-
-时间分组统一在 pandas 内做，规避 SQLite/PostgreSQL 日期函数方言差异。
-"""
+"""共享查询帧：聚合后再转入 pandas，避免向 Python 传输订单明细。"""
 from datetime import date
 
 import pandas as pd
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Dish, Order, OrderItem, Review, Stall, WasteRecord
+from app.models import Dish, Review, Stall, WasteRecord
 from app.services.common import datetime_range
-
-
-def items_frame(db: Session, start: date, end: date) -> pd.DataFrame:
-    """区间内的订单明细（含就餐时间），供趋势/时段/热力/滞销使用。"""
-    lo, hi = datetime_range(Order.dining_time, start, end)
-    stmt = (
-        select(Order.id.label("order_id"), Order.dining_time,
-               OrderItem.dish_id, OrderItem.quantity, OrderItem.amount)
-        .join(OrderItem, OrderItem.order_id == Order.id)
-        .where(lo, hi)
-    )
-    return pd.read_sql(stmt, db.bind)
+from app.services.sales import sales
 
 
 def dish_base(db: Session) -> pd.DataFrame:
@@ -29,23 +15,20 @@ def dish_base(db: Session) -> pd.DataFrame:
         select(Dish.id.label("dish_id"), Dish.name, Dish.category, Dish.price,
                Dish.stall_id, Stall.name.label("stall_name"))
         .join(Stall, Dish.stall_id == Stall.id),
-        db.bind,
+        db.connection(),
     )
 
 
 def dish_sales(db: Session, start: date, end: date) -> pd.DataFrame:
-    lo, hi = datetime_range(Order.dining_time, start, end)
+    facts = sales(db, start, end)
     stmt = (
-        select(OrderItem.dish_id,
-               func.sum(OrderItem.quantity).label("quantity"),
-               func.sum(OrderItem.amount).label("revenue"),
-               func.sum(OrderItem.quantity * Dish.cost).label("cost_total"))
-        .join(Order, OrderItem.order_id == Order.id)
-        .join(Dish, OrderItem.dish_id == Dish.id)
-        .where(lo, hi)
-        .group_by(OrderItem.dish_id)
+        select(facts.c.dish_id, func.sum(facts.c.quantity).label("quantity"),
+               (func.sum(facts.c.cents) / 100.0).label("revenue"),
+               func.sum(facts.c.quantity * Dish.cost).label("cost_total"))
+        .join(Dish, facts.c.dish_id == Dish.id)
+        .group_by(facts.c.dish_id)
     )
-    return pd.read_sql(stmt, db.bind)
+    return pd.read_sql(stmt, db.connection())
 
 
 def dish_reviews(db: Session, start: date, end: date) -> pd.DataFrame:
@@ -56,7 +39,7 @@ def dish_reviews(db: Session, start: date, end: date) -> pd.DataFrame:
         .where(lo, hi)
         .group_by(Review.dish_id)
     )
-    return pd.read_sql(stmt, db.bind)
+    return pd.read_sql(stmt, db.connection())
 
 
 def dish_waste(db: Session, start: date, end: date) -> pd.DataFrame:
@@ -67,10 +50,10 @@ def dish_waste(db: Session, start: date, end: date) -> pd.DataFrame:
         .where(WasteRecord.date >= start, WasteRecord.date <= end)
         .group_by(WasteRecord.dish_id)
     )
-    return pd.read_sql(stmt, db.bind)
+    return pd.read_sql(stmt, db.connection())
 
 
-def reviews_frame(db: Session, start: date, end: date) -> pd.DataFrame:
+def reviews_frame(db: Session, start: date, end: date, dish_id: int | None = None) -> pd.DataFrame:
     lo, hi = datetime_range(Review.created_at, start, end)
     stmt = (
         select(Review.id, Review.dish_id, Review.rating, Review.content,
@@ -78,12 +61,14 @@ def reviews_frame(db: Session, start: date, end: date) -> pd.DataFrame:
         .join(Dish, Review.dish_id == Dish.id)
         .where(lo, hi)
     )
-    return pd.read_sql(stmt, db.bind)
+    if dish_id is not None:
+        stmt = stmt.where(Review.dish_id == dish_id)
+    return pd.read_sql(stmt, db.connection())
 
 
 def waste_frame(db: Session, start: date, end: date) -> pd.DataFrame:
     stmt = select(WasteRecord).where(WasteRecord.date >= start, WasteRecord.date <= end)
-    return pd.read_sql(stmt, db.bind)
+    return pd.read_sql(stmt, db.connection())
 
 
 def dish_stats_frame(db: Session, start: date, end: date) -> pd.DataFrame:

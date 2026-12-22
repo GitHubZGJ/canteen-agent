@@ -13,6 +13,11 @@ router = APIRouter(prefix="/api/analysis", tags=["分析"],
                    dependencies=[Depends(get_current_user)])
 
 
+@router.get("/summary")
+def summary(start: date | None = None, end: date | None = None, db: Session = Depends(get_db)):
+    return ok(analysis_service.summary(db, start, end))
+
+
 @router.get("/portfolio")
 def portfolio(start: date | None = None, end: date | None = None,
               db: Session = Depends(get_db)):

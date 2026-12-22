@@ -22,14 +22,12 @@ def summarize_reviews(df: pd.DataFrame) -> dict:
 
 def weighted_nutrition(df: pd.DataFrame) -> dict:
     """输入需含 quantity、calories、protein_g、fat_g、carbs_g 列（按销量加权）。"""
-    total_qty = int(df["quantity"].sum()) if len(df) else 0
-    if total_qty == 0:
-        return {"sold_qty": 0, "avg_calories": None, "avg_protein_g": None,
-                "avg_fat_g": None, "avg_carbs_g": None}
-    return {
-        "sold_qty": total_qty,
-        "avg_calories": round(float((df["calories"] * df["quantity"]).sum() / total_qty), 1),
-        "avg_protein_g": round(float((df["protein_g"] * df["quantity"]).sum() / total_qty), 1),
-        "avg_fat_g": round(float((df["fat_g"] * df["quantity"]).sum() / total_qty), 1),
-        "avg_carbs_g": round(float((df["carbs_g"] * df["quantity"]).sum() / total_qty), 1),
-    }
+    result = {"sold_qty": int(df["quantity"].sum()) if len(df) else 0}
+    for name in ("calories", "protein_g", "fat_g", "carbs_g"):
+        if df.empty:
+            result["avg_" + name] = None
+            continue
+        valid = df[df[name].notna()]
+        sold = valid["quantity"].sum()
+        result["avg_" + name] = round(float((valid[name] * valid["quantity"]).sum() / sold), 1) if sold else None
+    return result

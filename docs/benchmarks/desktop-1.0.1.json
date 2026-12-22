@@ -1,0 +1,1507 @@
+{
+  "release": "膳见 · 食堂助手 1.0.1",
+  "checked_utc": "2026-12-22",
+  "target": "Windows x64，实测 Windows 11 家庭版中文版",
+  "limits": [
+    "未进行 Authenticode 签名。",
+    "安装程序使用 /S /PORTABLE 解包并逐文件核对，未向用户系统安装或写入快捷方式、卸载注册表。",
+    "真实外部模型未调用。验收使用本机回环契约桩模拟 503 和恢复。",
+    "测试使用全新模拟数据和虚构 CSV。其他电脑、真实营业数据与实际收益待确认。",
+    "1.0.0 旧工单的归属无法可靠推断，保留原内容、状态与事件，升级后仅供查阅。未自动删减历史评价或改写旧回测和报告。",
+    "此记录保留发布前的本机验收环境与历史信息。公开复测使用相同文件树的 GitHub 提交，发布附件另列文件名与校验值。"
+  ],
+  "artifacts": {
+    "installer": {
+      "path": "desktop/dist/膳见-安装程序.exe",
+      "bytes": 67318481,
+      "sha256": "6600e9f688ab736dea220cf1bcc0620b63b65bf884011985e14386806adb6c98"
+    },
+    "launcher": {
+      "path": "desktop/dist/CanteenDesk/膳见.exe",
+      "bytes": 52736,
+      "sha256": "bf98c83d5534808e30324d640dd631f9c0882453b5a4a1636420194bc37a1fac"
+    },
+    "file_count": 7329,
+    "unpacked_file_bytes": 352299776,
+    "source_files_verified": 87,
+    "source_scope": "逐字节核对 backend/app、backend/alembic 的 Python、CSV 及 Mako 文件，另含 backend/alembic.ini 和 desktop/server.py。",
+    "sample": {
+      "dates": [
+        "2026-05-11",
+        "2026-11-06"
+      ],
+      "counts": {
+        "canteen": 2,
+        "stall": 8,
+        "dish": 120,
+        "orders": 259949,
+        "order_item": 416035,
+        "review": 21091,
+        "waste_record": 21600,
+        "user": 0,
+        "agent_session": 0,
+        "agent_message": 0,
+        "tool_call_log": 0,
+        "report": 0,
+        "operation_log": 0,
+        "suggestion": 0,
+        "forecast_run": 0,
+        "optimization_run": 0
+      },
+      "revision": "42b33fce9270"
+    },
+    "only_database": "service/sample.db",
+    "quick_check": "ok",
+    "foreign_key_violations": 0,
+    "private_configuration_found": false
+  },
+  "tools": {
+    "runtime": "CPython 3.12.10 embeddable amd64",
+    "sdk": "Microsoft.Web.WebView2 1.0.4022.49",
+    "installer": "NSIS 3.13",
+    "frontend": "Vite 8.3.8, desktop mode",
+    "python_packages": 38
+  },
+  "regression": {
+    "backend": {
+      "passed": 208,
+      "seconds": 191.62,
+      "seed": 42,
+      "properties": 94,
+      "valid": 1938,
+      "invalid": 52,
+      "explicit_examples": 69,
+      "warnings_as_errors": [
+        "sqlalchemy.exc.SAWarning",
+        "sqlalchemy.exc.SADeprecationWarning"
+      ]
+    },
+    "desktop_service": {
+      "passed": 8,
+      "seconds": 1.78,
+      "seed": 42,
+      "properties": 5,
+      "valid": 109,
+      "invalid": 0,
+      "explicit_examples": 0,
+      "warnings_as_errors": [
+        "sqlalchemy.exc.SAWarning",
+        "sqlalchemy.exc.SADeprecationWarning"
+      ]
+    },
+    "node": {
+      "passed": 11
+    },
+    "business_m1_to_m4": [
+      10,
+      17,
+      15,
+      12
+    ],
+    "edge_passed": 49,
+    "compose_groups": 10,
+    "native_checks": 38,
+    "code_checks": [
+      "pip check",
+      "Ruff backend + desktop",
+      "vue-tsc --noEmit --noUnusedLocals --noUnusedParameters",
+      "Web / desktop production build",
+      "scan_secrets.py",
+      "git diff --check"
+    ],
+    "duplication": {
+      "scope": "backend/app, backend/scripts, backend/tests, frontend/src, frontend/scripts, desktop (excluding dist, node_modules, __pycache__)",
+      "suffixes": [
+        ".py",
+        ".ts",
+        ".vue",
+        ".mjs",
+        ".cs",
+        ".nsi"
+      ],
+      "raw": "lines=15376 duplicate_lines=103",
+      "initial_lines": 7154,
+      "initial_duplicate_lines": 214,
+      "now_lines": 15376,
+      "now_duplicate_lines": 103,
+      "duplicate_reduction_percent": 51.87
+    }
+  },
+  "inventory": {
+    "http_operations": 40,
+    "routers": {
+      "agent": 4,
+      "analysis": 5,
+      "auth": 2,
+      "dashboard": 5,
+      "data": 5,
+      "dishes": 3,
+      "forecast": 3,
+      "health": 1,
+      "optimization": 3,
+      "reports": 3,
+      "suggestions": 6
+    },
+    "orm_count": 21,
+    "models": [
+      "agent_message",
+      "agent_session",
+      "canteen",
+      "dataset_epoch",
+      "dataset_origin",
+      "dish",
+      "forecast_result",
+      "forecast_run",
+      "operation_log",
+      "optimization_run",
+      "order_item",
+      "orders",
+      "report",
+      "review",
+      "stall",
+      "suggestion",
+      "suggestion_effect",
+      "suggestion_event",
+      "tool_call_log",
+      "user",
+      "waste_record"
+    ],
+    "migrations": 10,
+    "backend_test_files": 24
+  },
+  "commands": {
+    "cwd": "项目根目录或标明的 backend、frontend 子目录，使用项目虚拟环境",
+    "backend": "python -m pytest tests -q --hypothesis-seed=42 --hypothesis-show-statistics --tb=short --durations=15 -W error::sqlalchemy.exc.SAWarning -W error::sqlalchemy.exc.SADeprecationWarning",
+    "desktop": "python -m pytest desktop/test_server.py -q --hypothesis-seed=42 --hypothesis-show-statistics -W error::sqlalchemy.exc.SAWarning -W error::sqlalchemy.exc.SADeprecationWarning",
+    "web": "python scripts/benchmark_workflows.py --acceptance",
+    "compose": "python scripts/verify_compose.py",
+    "native": "python desktop/verify.py --dist desktop/dist --installer",
+    "smoke": "python desktop/verify.py --dist desktop/dist --smoke"
+  },
+  "native_checks": [
+    "安装包校验和及独立解包逐文件比对，7329 个文件",
+    "真实 Windows 窗口和独立服务已启动，普通请求被拒绝，耗时 5.61 秒",
+    "重复启动复用原窗口",
+    "示例食堂、7 个经营入口、180 天数据截止日和对话输入框",
+    "Ctrl+B 折叠与还原、Ctrl+K 搜索空结果、键盘跳转和看板六项指标",
+    "快捷问题、Shift+Enter、真实流式会话、自动命名、工具详情、关联看板与营收对账",
+    "Ctrl+N、会话草稿隔离、历史搜索、预警页签定位及周报入库和展示",
+    "设置、6 条快捷键、明文远程地址拦截、对话框键盘关闭",
+    "在线备份返回完整 SQLite 文件，65552384 字节",
+    "随包 NumPy、pandas、statsmodels 完成 14 天单菜回测并在预测页展示",
+    "Windows 原生另存为及文件内容校验 db",
+    "Windows 原生另存为及文件内容校验 csv",
+    "Windows 原生另存为及文件内容校验 md",
+    "提交切换至我的食堂",
+    "切换后旧服务已停止",
+    "未来订单被逐行拒绝，按编号核对旧时间并更正成功",
+    "修正后整份重传，跳过已保存评价",
+    "七天区间与满意度正确，否定指令不写工单或周报",
+    "空白工作区导入菜品和订单，无效行不建档，助手核对 3 份 × 9.50 元",
+    "提交切换至示例食堂",
+    "切换后旧服务已停止",
+    "正常关窗并释放独立本机端口",
+    "磁盘复核通过，时间更正只记一次，评价 2 条均分 3，无意外工单、优化或周报",
+    "个人工作区仅含导入的食堂、档口和一单 28.50 元，来源为 CSV",
+    "真实 Windows 窗口和独立服务已启动，普通请求被拒绝，耗时 3.75 秒",
+    "重复启动复用原窗口",
+    "重启后恢复工作区、三段会话及工具审计",
+    "确认保存本机模拟连接",
+    "切换后旧服务已停止",
+    "模型凭据文件与运行日志中均无明文测试密钥",
+    "模拟 503 触发当轮回退，模型标识保持准确，下一轮恢复",
+    "已保存的密钥无回显，确认停用模型",
+    "切换后旧服务已停止",
+    "停用模型已删除工作区凭据文件",
+    "停用连接后继续旧模型对话会新建本地会话，原历史不混入",
+    "正常关窗并释放独立本机端口",
+    "回环模型只收到两次预期请求，规则会话未发送，凭据及 8 个工具定义正确",
+    "各工作区的账户、订单量、外键和数据库一致性"
+  ],
+  "compose_checks": [
+    "默认端口仅绑定回环地址，验收使用随机项目、临时卷、临时端口和离线配置",
+    "静态资源编码协商与逐字节核对，全站 56 个 JS/CSS 响应体 1899243 → 579651 字节，其中入口 4 个 610957 → 141013 字节",
+    "SPA 路由、Nginx 代理、健康检查与登录",
+    "新卷生成 77647 单并加载经营看板",
+    "同文件 1,000 条相同评价全部保留，整批重试没有新增评分",
+    "超过 1 MiB 的 CSV 成功导入，5 MiB 加 1 字节由应用拒绝",
+    "回测、规则 SSE、两条工具审计、唯一草稿、周报",
+    "重建后旧工单只读、不能采纳，当前周报不计入旧工单",
+    "带回测历史重建后看板与新来源更新，原回测详情和归档周报保持不变",
+    "后端重启后原令牌与周报仍可用"
+  ],
+  "frontend_checks": [
+    "✔ 跨页按全量排序，末页数目、同值次序和取消排序均稳定 (97.9143ms)",
+    "✔ 降低浪费与提高毛利应显示同一改善方向 (0.2161ms)",
+    "✔ 零基线显示缺省值，有效基线保留改进方向 (0.7089ms)",
+    "✔ 菜品散点提示在画布中显示原名 (16.905ms)",
+    "✔ 日期查询在所有三请求返回顺序和成败组合下只接受最后一次选择 (13.8811ms)",
+    "✔ 离开页面后晚到响应不能覆盖其他页面已确认的日期 (0.6776ms)",
+    "✔ 首屏预取失败不重复请求，显式重试按最新营业日加载 (0.3178ms)",
+    "✔ 仅配对的合法令牌与用户缓存能恢复，损坏记录只清除登录态 (2.4084ms)",
+    "✔ 任意字节边界、换行约定和末尾空行都还原相同的助手事件 (70.6637ms)",
+    "✔ 无终止事件、无答复、损坏事件和回调异常均不能伪装为成功 (1.9894ms)",
+    "✔ 请求以任意顺序完成时只有最后一次选择可以更新页面 (4.657ms)"
+  ],
+  "upgrade_and_replay": {
+    "environment": "原 1.0.0 和最终 1.0.1 各自的内嵌 Python 服务。回环 HTTP、独立工作区、模拟数据。复核业务接口及持久化后的数据库内容。",
+    "upgrade": "先由 1.0.0 插入订单、评价、审批并执行工单，再用新版迁移原临时库。更正已存未来日期，重复提交应为 409。重启后核对工单原状态、事件、评价、审计、订单量与金额、完整性和外键。",
+    "concurrency": "4 个独立临时库，先提交 56 天每天 37 份的馄饨订单。另起线程重建 30 天数据，分别在 120/280/120/280 毫秒后发起单菜回测。每轮重建 200，回测 409，回测运行、结果点和成功审计均为 0。",
+    "previous_observations_1_0_0": {
+      "race": [
+        "case 1 original catalog [(1, '招牌鲜虾馄饨')] old sales [(2072,)]",
+        "responses 200 200 3.578 ok",
+        "saved 2025-02-19 2025-02-25 [('宫保鸡丁', 'breakfast', 0), ('宫保鸡丁', 'dinner', 0), ('宫保鸡丁', 'lunch', 259)]",
+        "case 2 original catalog [(1, '招牌鲜虾馄饨')] old sales [(2072,)]",
+        "responses 200 200 3.531 ok",
+        "saved 2025-02-19 2025-02-25 [('宫保鸡丁', 'breakfast', 0), ('宫保鸡丁', 'dinner', 0), ('宫保鸡丁', 'lunch', 259)]"
+      ],
+      "control": [
+        "ordered case unchanged [(56, 18648)] [('招牌鲜虾馄饨',)]",
+        "restored [(56, 18648)] [('ok',)] []"
+      ],
+      "reset": [
+        "original draft 菜单调整建议：套餐2 2 [('套餐2',)]",
+        "old dish identity 2 now [('麻婆豆腐',)]",
+        "evaluate closed [{'metric': 'revenue', 'before': 651037.0, 'after': 659781.0, 'delta': 8744.0, 'evaluated_at': '2026-12-22 01:17:00'}, {'metric': 'orders', 'before': 26325.0, 'after': 26762.0, 'delta': 437.0, 'evaluated_at': '2026-12-22 01:17:00'}] 评估窗口 14 天（2026-10-10～2026-10-23 vs 2026-10-24～2026-11-06），前后对比，非严格因果。数据滞后于执行时间，评估窗口锚定数据最新日期（2026-11-06）。"
+      ],
+      "agent": [
+        "只看经营指标，不要创建建议工单。 writes {'optimization_run': 1, 'suggestion': 1} tools [('optimize_menu', 'ok'), ('create_suggestion', 'ok')] reply ['菜单优化（运行 #1）：推广 2、保留 8、汰换 2；建议汰换示例：套餐2、套餐1。\\n已创建建议工单 #1（待审批），需经理在「建议工单」页审批后生效。']",
+        "查一下有哪些周报，不要生成周报。 writes {'report': 1} tools [('generate_report', 'ok')] reply ['周报已生成（报告 #1，区间 2026-10-31~2026-11-06），可在报告中心查看。']",
+        "只看营收，不要优化菜单。 writes {'optimization_run': 1} tools [('query_metrics', 'ok'), ('optimize_menu', 'ok')] reply ['1,040.0，订单 12 单，客单价 ¥86.67，毛利率 77.5%，浪费率 0.0%，满意度 -。\\n菜单优化（运行 #2）：推广 2、保留 8、汰换 2；建议汰换示例：套餐2、套餐1。']",
+        "仅查询营收 writes {} tools [('query_metrics', 'ok')] reply ['区间 2026-10-08～2026-11-06：营收 ¥1,040.0，订单 12 单，客单价 ¥86.67，毛利率 77.5%，浪费率 0.0%，满意度 -。']",
+        "请生成一份经营周报 writes {'report': 1} tools [('generate_report', 'ok')] reply ['周报已生成（报告 #2，区间 2026-10-31~2026-11-06），可在报告中心查看。']"
+      ],
+      "fallback": [
+        "只说创建建议工单的流程，不要实际创建建议。 fallback [('mode', 'llm'), ('fallback', ''), ('done', 'rule')] writes {'optimization_run': 1, 'suggestion': 1}",
+        "不要生成周报，只查一下营业额。 fallback [('mode', 'llm'), ('fallback', ''), ('done', 'rule')] writes {'report': 1}",
+        "请查询营收 fallback [('mode', 'llm'), ('fallback', ''), ('done', 'rule')] writes {}"
+      ],
+      "span": [
+        "run after typo 1 400 日期跨度不能超过 3660 天，请缩小查询区间",
+        "run after typo 2 400 日期跨度不能超过 3660 天，请缩小查询区间",
+        "run after typo None 400 日期跨度不能超过 3660 天，请缩小查询区间"
+      ],
+      "csv": [
+        "corrected original {'total': 2, 'imported': 2, 'error_count': 0, 'errors': []} [(3, 3.6666666666666665)] {'value': 3.67, 'prev': None, 'delta': None}",
+        "same file {'total': 2, 'imported': 2, 'error_count': 0, 'errors': []} [(5, 3.4)] {'value': 3.4, 'prev': None, 'delta': None}",
+        "7d actual {'start': '2025-02-19', 'end': '2025-02-25'} 7",
+        "agent metrics [('tool_call', {}, None), ('message', None, '区间 2025-01-27～2025-02-25：营收 ¥9,990.0，订单 30 单，客单价 ¥333.0，毛利率 66.7%，浪费率 0.0%，满意度 3.4。')]",
+        "default dashboard 30 -> 1",
+        "forecast after date typo 400 日期跨度不能超过 3660 天，请缩小查询区间"
+      ]
+    },
+    "observations_1_0_1": [
+      "---- upgrade ----",
+      "1.0.0 [(13, 1052)] {'latest': '2035-11-06'} in_progress",
+      "service exit 0",
+      "1.0.1 upgrade ok [(13, 1052)] {'latest': '2026-11-06'} archived True effects 0 review [(1,)]",
+      "service exit 0",
+      "1.0.1 reopen ok [(13, 1052)] {'latest': '2026-11-06'} archived True effects 0 review [(1,)]",
+      "service exit 0",
+      "---- race ----",
+      "case 1 original catalog [(1, '招牌鲜虾馄饨')] old sales [(2072,)]",
+      "snapshot while rebuilding [('招牌鲜虾馄饨',)] [(0,)]",
+      "responses 200 409 4.328 计算期间经营数据已变化，本次结果未保存，请刷新后重试。",
+      "catalog now [(1, '宫保鸡丁')] FK integrity []",
+      "overlap audit [('data.generate', 'business')]",
+      "service exit 0",
+      "case 2 original catalog [(1, '招牌鲜虾馄饨')] old sales [(2072,)]",
+      "snapshot while rebuilding [('招牌鲜虾馄饨',)] [(0,)]",
+      "responses 200 409 4.579 计算期间经营数据已变化，本次结果未保存，请刷新后重试。",
+      "catalog now [(1, '宫保鸡丁')] FK integrity []",
+      "overlap audit [('data.generate', 'business')]",
+      "service exit 0",
+      "case 3 original catalog [(1, '招牌鲜虾馄饨')] old sales [(2072,)]",
+      "snapshot while rebuilding [('招牌鲜虾馄饨',)] [(0,)]",
+      "responses 200 409 4.922 计算期间经营数据已变化，本次结果未保存，请刷新后重试。",
+      "catalog now [(1, '宫保鸡丁')] FK integrity []",
+      "overlap audit [('data.generate', 'business')]",
+      "service exit 0",
+      "case 4 original catalog [(1, '招牌鲜虾馄饨')] old sales [(2072,)]",
+      "snapshot while rebuilding [('招牌鲜虾馄饨',)] [(0,)]",
+      "responses 200 409 4.438 计算期间经营数据已变化，本次结果未保存，请刷新后重试。",
+      "catalog now [(1, '宫保鸡丁')] FK integrity []",
+      "overlap audit [('data.generate', 'business')]",
+      "service exit 0",
+      "---- control ----",
+      "sequential reset after completed forecast 400 重建会改变历史回测关联的菜品、档口或食堂，已保留原数据",
+      "ordered case unchanged [(56, 18648)] [('招牌鲜虾馄饨',)]",
+      "backup bytes 221184",
+      "restored [(56, 18648)] [('ok',)] []",
+      "restore matched dashboard, forecast, catalog, operation count",
+      "service exit 0",
+      "after [('ok',)] []",
+      "service exit 0",
+      "---- reset ----",
+      "original draft 菜单调整建议：套餐2 2 [('套餐2',)]",
+      "approve approved",
+      "execute in_progress",
+      "old sales [(12, 1040)]",
+      "rebuild 57653",
+      "new sales [(57653, 1423520.5)]",
+      "old dish identity 2 now [('麻婆豆腐',)]",
+      "active 菜单调整建议：套餐2 in_progress",
+      "evaluate 409 True 0",
+      "dataset [('generated',)] integrity [('ok',)] []",
+      "old optimization [(2, '套餐2')]",
+      "service exit 0",
+      "---- agent ----",
+      "before {'optimization_run': 0, 'suggestion': 0, 'report': 0, 'forecast_run': 0}",
+      "只看经营指标，不要创建建议工单。 writes {} tools [('query_metrics', 'ok')] reply ['区间 2026-10-08～2026-11-06：营收 ¥1,040.0，订单 12 单，客单价 ¥86.67，毛利率 77.5%，浪费率 0.0%，满意度 -。']",
+      "查一下有哪些周报，不要生成周报。 writes {} tools [] reply ['本轮未写入经营记录。可在报告中心或建议工单查看历史。要保存新记录，请单独发送“生成周报”“优化菜单”或“创建建议工单”。']",
+      "只看营收，不要优化菜单。 writes {} tools [('query_metrics', 'ok')] reply ['区间 2026-10-08～2026-11-06：营收 ¥1,040.0，订单 12 单，客单价 ¥86.67，毛利率 77.5%，浪费率 0.0%，满意度 -。']",
+      "仅查询营收 writes {} tools [('query_metrics', 'ok')] reply ['区间 2026-10-08～2026-11-06：营收 ¥1,040.0，订单 12 单，客单价 ¥86.67，毛利率 77.5%，浪费率 0.0%，满意度 -。']",
+      "请生成一份经营周报 writes {'report': 1} tools [('generate_report', 'ok')] reply ['周报已生成（报告 #1，区间 2026-10-31~2026-11-06），可在报告中心查看。']",
+      "actual states [] [('agent.message.send', 5), ('agent.session.create', 5), ('data.import', 2), ('report.generate', 1)]",
+      "integrity [('ok',)] []",
+      "service exit 0",
+      "---- fallback ----",
+      "只说创建建议工单的流程，不要实际创建建议。 fallback [('mode', 'llm'), ('fallback', ''), ('done', 'rule')] writes {}",
+      "不要生成周报，只查一下营业额。 fallback [('mode', 'llm'), ('fallback', ''), ('done', 'rule')] writes {}",
+      "请查询营收 fallback [('mode', 'llm'), ('fallback', ''), ('done', 'rule')] writes {}",
+      "states [] integrity [('ok',)] []",
+      "service exit 0",
+      "---- span ----",
+      "initial latest {'latest': '2025-02-25'}",
+      "{'total': 1, 'imported': 1, 'error_count': 0, 'errors': [], 'created_stalls': 0}",
+      "orders {'total': 56, 'imported': 56, 'error_count': 0, 'errors': []}",
+      "initial [(1, 200), (2, 200), (None, 200)]",
+      "typo rejected {'total': 1, 'imported': 0, 'error_count': 1, 'errors': [{'row': 2, 'msg': '就餐日期不能晚于当前营业日 2026-12-22，请检查年份'}]}",
+      "latest after {'latest': '2025-02-25'} [('2025-02-25 08:00:00.000000',)]",
+      "default count 60",
+      "run after typo 1 200 ok",
+      "run after typo 2 200 ok",
+      "run after typo None 200 ok",
+      "corrected resubmit {'total': 1, 'imported': 1, 'error_count': 0, 'errors': []}",
+      "explicit 7d 15",
+      "integrity [('ok',)] []",
+      "service exit 0",
+      "---- csv ----",
+      "partial {'total': 2, 'imported': 1, 'error_count': 1, 'errors': [{'row': 3, 'msg': '字段 rating 应是支持范围内的正整数'}]} [(1, 5.0)] {'value': 5.0, 'prev': None, 'delta': None}",
+      "corrected original {'total': 2, 'imported': 1, 'error_count': 1, 'errors': [{'row': 2, 'msg': '评价已导入，未重复计分。如为不同评价，请提供唯一 review_id'}]} [(2, 3.0)] {'value': 3.0, 'prev': None, 'delta': None}",
+      "same file {'total': 2, 'imported': 0, 'error_count': 2, 'errors': [{'row': 2, 'msg': '评价已导入，未重复计分。如为不同评价，请提供唯一 review_id'}, {'row': 3, 'msg': '评价已导入，未重复计分。如为不同评价，请提供唯一 review_id'}]} [(2, 3.0)] {'value': 3.0, 'prev': None, 'delta': None}",
+      "distinct [(2, 3.0)]",
+      "7d actual {'start': '2025-02-19', 'end': '2025-02-25'} 7",
+      "agent metrics [('tool_call', {'start': '2025-02-19', 'end': '2025-02-25'}, None), ('message', None, '区间 2025-02-19～2025-02-25：营收 ¥2,331.0，订单 7 单，客单价 ¥333.0，毛利率 66.7%，浪费率 0.0%，满意度 3.0。')]",
+      "baseline forecast 1",
+      "date typo {'total': 1, 'imported': 0, 'error_count': 1, 'errors': [{'row': 2, 'msg': '就餐日期不能晚于当前营业日 2026-12-22，请检查年份'}]}",
+      "default dashboard 30 -> 30",
+      "forecast after date typo 200 ok",
+      "reupload fixed order {'total': 1, 'imported': 1, 'error_count': 0, 'errors': []}",
+      "integrity [('ok',)] []",
+      "service exit 0"
+    ],
+    "additional_before": [
+      "2025-01-01到2025-02的营收 [('query_metrics', {'start': '2025-01-01', 'end': '2025-01-01'})] 区间 2025-01-01～2025-01-01：营收 ¥0.0，订单 0 单，客单价 ¥0.0，毛利率 0.0%，浪费率 0.0%，满意度 -。 [] []",
+      "最近7天和上月营收 [('query_metrics', {'start': '2025-02-19', 'end': '2025-02-25'})] 区间 2025-02-19～2025-02-25：营收 ¥14.0，订单 7 单，客单价 ¥2.0，毛利率 50.0%，浪费率 0.0%，满意度 -。 [] []",
+      "最近7天的订单数 [('query_metrics', {})] 区间 2025-01-27～2025-02-25：营收 ¥60.0，订单 30 单，客单价 ¥2.0，毛利率 50.0%，浪费率 0.0%，满意度 -。 [] []",
+      "生成最近7天的经营周报 [('generate_report', {'days': 30})] 周报已生成（报告 #1，区间 2025-01-27~2025-02-25），可在报告中心查看。 ['2025-01-27~2025-02-25'] []",
+      "发起菜品1的回测 [('query_metrics', {})] 区间 2025-01-27～2025-02-25：营收 ¥60.0，订单 30 单，客单价 ¥2.0，毛利率 50.0%，浪费率 0.0%，满意度 -。 [] []",
+      "发起回测 [('forecast_demand', {'dish_id': 1, 'horizon': 7})] 回测完成（运行 #1）：Holt-Winters MAE None，同子集基线 MAE None；预计日节约 0.0 份备餐。 [] [1]",
+      "发起菜品2的回测 [('forecast_demand', {'dish_id': 1, 'horizon': 7})] 回测完成（运行 #1）：Holt-Winters MAE None，同子集基线 MAE None；预计日节约 0.0 份备餐。 [] [1]"
+    ],
+    "additional_after": [
+      "2025-01-01到2025-02的营收 [] 未能确定统计区间，请写明“最近 7 天”或“2026-11-01 至 2026-11-07”。 [] []",
+      "最近7天和上月营收 [] 未能确定统计区间，请写明“最近 7 天”或“2026-11-01 至 2026-11-07”。 [] []",
+      "最近7天的订单数 [('query_metrics', {'start': '2025-02-19', 'end': '2025-02-25'})] 区间 2025-02-19～2025-02-25：营收 ¥14.0，订单 7 单，客单价 ¥2.0，毛利率 50.0%，浪费率 0.0%，满意度 -。 [] []",
+      "生成最近7天的经营周报 [('generate_report', {'days': 7, 'end': '2025-02-25'})] 周报已生成（报告 #1，区间 2025-02-19~2025-02-25），可在报告中心查看。 ['2025-02-19~2025-02-25'] []",
+      "发起菜品1的回测 [('forecast_demand', {'dish_id': 1})] 工具 forecast_demand 执行失败：数据跨度不足，回测 14 天至少需要 42 天，当前订单跨度为 35 天 [] []",
+      "发起回测 [('forecast_demand', {'dish_id': 1, 'horizon': 7})] 工具 forecast_demand 执行失败：本轮没有明确请求此写操作，未执行。请单独发送保存指令。 [] []",
+      "发起菜品2的回测 [('forecast_demand', {'dish_id': 1, 'horizon': 7})] 工具 forecast_demand 执行失败：回测菜品与本轮指定的编号不一致，未执行。 [] []"
+    ],
+    "additional_scope": "本机脚本模型与规则路径的额外反例。修复前后分别核对工具参数、答复、周报区间及实际新增回测的菜品编号。"
+  },
+  "performance_check": {
+    "context": "1.0.1 同一数据规格单轮快检。各场景独立临时库，按单菜、看板、完整流程依次运行。每项首次 1 次、重复 5 次、更新后 1 次。没有同时重测基线，不据此计算新的提速倍数。",
+    "comparison": "三组经营表指纹和业务输出均与 workflows-paired.json 中对应场景一致。模拟评价的导入标识应为空，新回测的附加元数据单独核对后按共有字段跨版本比较。",
+    "command": "python scripts/benchmark_workflows.py --scenario <forecast|dashboard|mixed> --samples 5 --json",
+    "runs": [
+      {
+        "case": "forecast",
+        "orders": 259949,
+        "order_items": 416035,
+        "generation_ms": 14078.49,
+        "samples_ms": {
+          "first": [
+            272.42
+          ],
+          "repeat": [
+            5.49,
+            5.2,
+            5.26,
+            5.26,
+            6.1
+          ],
+          "after_write": [
+            97.38
+          ]
+        },
+        "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+        "output_sha256": "125d9cf7e3674d557f108c2414e4b81a3d0131f4920558ab8d1d75844c3a671d"
+      },
+      {
+        "case": "dashboard",
+        "orders": 259949,
+        "order_items": 416035,
+        "generation_ms": 13877.45,
+        "samples_ms": {
+          "first": [
+            504.97
+          ],
+          "repeat": [
+            302.55,
+            306.39,
+            292.51,
+            285.66,
+            282.35
+          ],
+          "after_write": [
+            318.59
+          ]
+        },
+        "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+        "output_sha256": "67d5217ca23808b7b260eb684e24e13d843b250dec9258f9a813fec4aa94462e"
+      },
+      {
+        "case": "mixed",
+        "orders": 259949,
+        "order_items": 416035,
+        "generation_ms": 14006.79,
+        "samples_ms": {
+          "first": [
+            1419.01
+          ],
+          "repeat": [
+            851.93,
+            898.45,
+            897.14,
+            853.9,
+            844.74
+          ],
+          "after_write": [
+            1118.02
+          ]
+        },
+        "dataset_sha256": "abcc3c36b7fd4a1bb75acd77ef0c62b214efbe73b18d7c779098b9258bf68efb",
+        "output_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f"
+      }
+    ]
+  },
+  "history": {
+    "local_head": "a4f0e514fadcd8359c3fdf036633e9b778463293",
+    "local_commits": 1,
+    "local_shallow": false,
+    "remote_query": "GitHubZGJ/canteen-agent，按提交日期倒序，2026-12-22 UTC 搜索返回 6 条。",
+    "remote": [
+      {
+        "sha": "a6a17c8e80ead4a883566429529123c4d8bfc3b8",
+        "url": "https://github.com/GitHubZGJ/canteen-agent/commit/a6a17c8e80ead4a883566429529123c4d8bfc3b8",
+        "subject": "fix: 前端构建镜像改用 Debian 版，避免 Alpine 缺少原生绑定"
+      },
+      {
+        "sha": "ac73a980e8b84076bf2f3ed6b7e2b805bad7785d",
+        "url": "https://github.com/GitHubZGJ/canteen-agent/commit/ac73a980e8b84076bf2f3ed6b7e2b805bad7785d",
+        "subject": "fix: 后端目录按自身位置推导，兼容容器内 /app 布局"
+      },
+      {
+        "sha": "c6a446032d3071faa786fef77fb3d2cc052722c7",
+        "url": "https://github.com/GitHubZGJ/canteen-agent/commit/c6a446032d3071faa786fef77fb3d2cc052722c7",
+        "subject": "fix: requirements.txt 缺少换行导致依赖名拼接"
+      },
+      {
+        "sha": "dac8583343b9d48cb38b23d2fa59e89b966edad1",
+        "url": "https://github.com/GitHubZGJ/canteen-agent/commit/dac8583343b9d48cb38b23d2fa59e89b966edad1",
+        "subject": "docs: 添加 CI 徽章"
+      },
+      {
+        "sha": "4b813f13aa777534eca78cbfb0b9734b3a949ef1",
+        "url": "https://github.com/GitHubZGJ/canteen-agent/commit/4b813f13aa777534eca78cbfb0b9734b3a949ef1",
+        "subject": "ci: 添加 GitHub Actions（ruff / pytest / 前端构建 / gitleaks）"
+      },
+      {
+        "sha": "5621e9cecc512fdc0668ca8dbe8d811af12b07c6",
+        "url": "https://github.com/GitHubZGJ/canteen-agent/commit/5621e9cecc512fdc0668ca8dbe8d811af12b07c6",
+        "subject": "feat: 初始化校园食堂智能体 v0.1.0"
+      }
+    ],
+    "tested_fixes": "三个标题以 fix 开头的提交分别对应 test_build_contracts.py 的三条属性。仅 Linux x64 上的当前镜像经过实际 Compose 验收，其他架构只检查锁文件。"
+  },
+  "desktop_properties": [
+    {
+      "file": "desktop/test_server.py",
+      "name": "test_nonmatching_and_duplicate_headers_never_reach_app",
+      "line": 38,
+      "valid": 40,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "desktop/test_server.py",
+      "name": "test_native_navigation_and_same_origin_preserve_stream",
+      "line": 57,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "desktop/test_server.py",
+      "name": "test_opening_and_reopening_preserve_both_workspaces",
+      "line": 69,
+      "valid": 15,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "desktop/test_server.py",
+      "name": "test_interrupted_first_copy_is_retryable",
+      "line": 86,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "desktop/test_server.py",
+      "name": "test_unknown_workspace_is_never_a_path",
+      "line": 105,
+      "valid": 30,
+      "invalid": 0,
+      "examples": 0
+    }
+  ],
+  "backend_properties": [
+    {
+      "file": "backend/tests/test_agent_api.py",
+      "name": "test_overlapping_messages_cannot_interleave_history",
+      "line": 74,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_agent_api.py",
+      "name": "test_failed_stream_releases_turn_and_rejects_blank_content",
+      "line": 114,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_agent_intent.py",
+      "name": "test_no_writes_for_negation_inquiry_or_quotation",
+      "line": 45,
+      "valid": 30,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_agent_intent.py",
+      "name": "test_provider_cannot_promote_a_read_request_to_write",
+      "line": 61,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_agent_intent.py",
+      "name": "test_failed_model_falls_back_to_queries_only",
+      "line": 77,
+      "valid": 7,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_agent_intent.py",
+      "name": "test_range_in_answer_and_saved_tool_args_match_request",
+      "line": 94,
+      "valid": 16,
+      "invalid": 0,
+      "examples": 3
+    },
+    {
+      "file": "backend/tests/test_agent_intent.py",
+      "name": "test_explicit_report_persists_one_requested_period",
+      "line": 111,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_agent_intent.py",
+      "name": "test_explicit_date_boundaries_are_inclusive",
+      "line": 123,
+      "valid": 25,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_agent_intent.py",
+      "name": "test_unknown_period_never_silently_uses_thirty_days",
+      "line": 146,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 3
+    },
+    {
+      "file": "backend/tests/test_agent_intent.py",
+      "name": "test_model_cannot_replace_the_explicit_period",
+      "line": 160,
+      "valid": 16,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_agent_intent.py",
+      "name": "test_model_cannot_invent_or_substitute_a_forecast_dish",
+      "line": 184,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_agent_intent.py",
+      "name": "test_named_forecast_runs_only_for_the_requested_dish",
+      "line": 197,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_repeated_write_and_provider_failure_keep_one_draft_and_history",
+      "line": 71,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_empty_catalog_cannot_create_unsubstantiated_draft",
+      "line": 88,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_provider_failure_after_report_does_not_replay_weekly",
+      "line": 100,
+      "valid": 5,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_tool_budget_counts_individual_calls_even_in_one_reply",
+      "line": 115,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_invalid_provider_args_never_use_default_write_arguments",
+      "line": 130,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_stream_close_after_success_preserves_audited_result",
+      "line": 169,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_revoked_turn_cannot_write_or_continue_after_wait",
+      "line": 183,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_agent_recovery.py",
+      "name": "test_audit_insert_failure_rolls_back_business_write",
+      "line": 205,
+      "valid": 20,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_analysis_api.py",
+      "name": "test_raw_reconciliation_includes_the_entire_last_second",
+      "line": 151,
+      "valid": 15,
+      "invalid": 0,
+      "examples": 3
+    },
+    {
+      "file": "backend/tests/test_analysis_api.py",
+      "name": "test_slow_mover_audit_uses_real_menu_size_and_calendar_days",
+      "line": 177,
+      "valid": 45,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_auth.py",
+      "name": "test_session_version_advances_only_on_committed_password_changes",
+      "line": 134,
+      "valid": 20,
+      "invalid": 1,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_auth.py",
+      "name": "test_login_window_tracks_only_recent_account_failures",
+      "line": 170,
+      "valid": 30,
+      "invalid": 1,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_build_contracts.py",
+      "name": "test_http_client_and_multipart_are_independent_installable_requirements",
+      "line": 19,
+      "valid": 4,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_build_contracts.py",
+      "name": "test_config_resolves_the_actual_deployment_directory",
+      "line": 38,
+      "valid": 14,
+      "invalid": 1,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_build_contracts.py",
+      "name": "test_linux_build_has_the_matching_native_binding_in_the_lockfile",
+      "line": 53,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_cache_properties.py",
+      "name": "test_external_commits_and_rollbacks_follow_exact_state",
+      "line": 31,
+      "valid": 20,
+      "invalid": 4,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_cache_properties.py",
+      "name": "test_default_range_and_hourly_facts_share_one_snapshot",
+      "line": 106,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_cache_properties.py",
+      "name": "test_identity_map_cannot_pollute_shared_dish_cache",
+      "line": 141,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_cache_properties.py",
+      "name": "test_report_reads_one_snapshot_across_sections",
+      "line": 166,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_cache_properties.py",
+      "name": "test_report_origin_follows_only_accepted_batches_and_preserves_archives",
+      "line": 198,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_catalog_bootstrap.py",
+      "name": "test_only_valid_unique_rows_may_create_catalog",
+      "line": 36,
+      "valid": 18,
+      "invalid": 2,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_catalog_bootstrap.py",
+      "name": "test_bad_catalog_names_cannot_create_any_rows",
+      "line": 62,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_data_api.py",
+      "name": "test_imported_review_is_plain_text_in_weekly_and_actions_are_audited",
+      "line": 20,
+      "valid": 9,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_data_api.py",
+      "name": "test_import_orders_with_duplicate",
+      "line": 89,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_dataset_integrity.py",
+      "name": "test_writes_recheck_the_version_after_computation",
+      "line": 71,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 3
+    },
+    {
+      "file": "backend/tests/test_dataset_integrity.py",
+      "name": "test_names_and_quantities_are_snapshotted_together",
+      "line": 112,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_dataset_integrity.py",
+      "name": "test_rebuild_archives_workflow_and_excludes_it_from_current_reports",
+      "line": 131,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_dataset_integrity.py",
+      "name": "test_incremental_import_retains_evaluation_eligibility",
+      "line": 169,
+      "valid": 5,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_development_tools.py",
+      "name": "test_cloned_clients_keep_separate_state",
+      "line": 23,
+      "valid": 5,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_development_tools.py",
+      "name": "test_retire_rechecks_ownership_after_sharing_conflicts",
+      "line": 81,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_development_tools.py",
+      "name": "test_scan_covers_config_and_source_without_echoing_values",
+      "line": 150,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_development_tools.py",
+      "name": "test_live_check_never_accepts_incomplete_or_fallback_events",
+      "line": 169,
+      "valid": 40,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_development_tools.py",
+      "name": "test_probe_does_not_log_provider_response",
+      "line": 200,
+      "valid": 25,
+      "invalid": 0,
+      "examples": 4
+    },
+    {
+      "file": "backend/tests/test_development_tools.py",
+      "name": "test_paired_timing_rejects_incomplete_or_nonequivalent_runs",
+      "line": 222,
+      "valid": 30,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_development_tools.py",
+      "name": "test_comparison_preserves_business_values_and_checks_identity",
+      "line": 266,
+      "valid": 18,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_forecast.py",
+      "name": "test_model_cache_equals_fresh_fit_and_is_mutation_safe",
+      "line": 62,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_forecast.py",
+      "name": "test_fixed_origin_repeats_last_training_week",
+      "line": 72,
+      "valid": 100,
+      "invalid": 7,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_forecast.py",
+      "name": "test_zero_demand_changes_mae_but_does_not_enter_mape",
+      "line": 79,
+      "valid": 40,
+      "invalid": 3,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_forecast.py",
+      "name": "test_training_eligibility_requires_both_volume_and_active_days",
+      "line": 95,
+      "valid": 32,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_generator.py",
+      "name": "test_interrupted_rebuild_preserves_previous_generation",
+      "line": 69,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_generator.py",
+      "name": "test_rebuild_preserves_forecast_identity_or_rolls_back",
+      "line": 116,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 3
+    },
+    {
+      "file": "backend/tests/test_generator.py",
+      "name": "test_silently_skipped_insert_cannot_commit_incomplete_dataset",
+      "line": 167,
+      "valid": 14,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_import_integrity.py",
+      "name": "test_partial_review_retry_never_recounts_already_saved_rows",
+      "line": 49,
+      "valid": 18,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_import_integrity.py",
+      "name": "test_equal_feedback_from_distinct_people_and_conflicting_ids",
+      "line": 70,
+      "valid": 9,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_import_integrity.py",
+      "name": "test_future_order_is_rejected_without_advancing_anchor_or_consuming_number",
+      "line": 83,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_import_integrity.py",
+      "name": "test_order_time_correction_refreshes_both_days_and_rejects_stale_or_cross_dataset_input",
+      "line": 110,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_import_integrity.py",
+      "name": "test_interrupted_import_or_correction_is_atomic",
+      "line": 140,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_audit_clock_uses_configured_business_timezone",
+      "line": 44,
+      "valid": 24,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_invalid_timezone_fails_early",
+      "line": 54,
+      "valid": 100,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_invalid_association_has_no_side_effect",
+      "line": 74,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_dates_outside_a_computable_window_are_rejected",
+      "line": 89,
+      "valid": 16,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_invalid_amounts_and_nutrition_leave_valid_rows_intact",
+      "line": 114,
+      "valid": 15,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_nonfinite_nested_content_cannot_persist_or_poison_history",
+      "line": 132,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_empty_ranges_are_serializable_and_balanced",
+      "line": 155,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_overflowing_order_does_not_lose_valid_neighbor",
+      "line": 177,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_malformed_csv_is_a_controlled_error",
+      "line": 197,
+      "valid": 18,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_input_boundaries.py",
+      "name": "test_duplicate_names_cannot_silently_route_to_last_row",
+      "line": 208,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_legacy_database.py",
+      "name": "test_known_layouts_upgrade_without_losing_data",
+      "line": 41,
+      "valid": 22,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_legacy_database.py",
+      "name": "test_unknown_replacement_is_never_stamped_or_dropped",
+      "line": 89,
+      "valid": 5,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_legacy_database.py",
+      "name": "test_interrupted_upgrade_cannot_leave_a_marker_or_partial_ddl",
+      "line": 117,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_metrics.py",
+      "name": "test_kpi_ratios_are_scale_invariant_and_missing_values_stay_undefined",
+      "line": 42,
+      "valid": 40,
+      "invalid": 1,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_migrations.py",
+      "name": "test_upgrade_existing_forecast_history",
+      "line": 24,
+      "valid": 12,
+      "invalid": 2,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_migrations.py",
+      "name": "test_already_upgraded_not_null_layout_keeps_points",
+      "line": 63,
+      "valid": 6,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_optimization.py",
+      "name": "test_stall_quota_removes_lowest_eligible_first",
+      "line": 74,
+      "valid": 32,
+      "invalid": 3,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_portfolio.py",
+      "name": "test_equal_revenues_use_exact_cumulative_boundaries_and_deterministic_ties",
+      "line": 45,
+      "valid": 100,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_portfolio.py",
+      "name": "test_slow_moving_rule_uses_the_last_seven_days_and_a_strict_threshold",
+      "line": 94,
+      "valid": 100,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_training_cutoff_and_independent_runs",
+      "line": 42,
+      "valid": 16,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_read_only_tools_cannot_persist",
+      "line": 80,
+      "valid": 100,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_empty_forecast_lookup_is_read_only",
+      "line": 91,
+      "valid": 66,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_signing_key_boundary",
+      "line": 104,
+      "valid": 100,
+      "invalid": 0,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_startup_seeds_only_empty_opted_in_database",
+      "line": 115,
+      "valid": 14,
+      "invalid": 1,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_csv_row_conservation_and_header_normalization",
+      "line": 141,
+      "valid": 30,
+      "invalid": 12,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_menu_order_quota_and_weight_scale",
+      "line": 159,
+      "valid": 40,
+      "invalid": 3,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_invalid_weight_vectors_are_rejected",
+      "line": 174,
+      "valid": 4,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_dashboard_conservation_and_date_boundaries",
+      "line": 181,
+      "valid": 24,
+      "invalid": 6,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_properties.py",
+      "name": "test_partial_nutrition_counts_only_known_servings",
+      "line": 210,
+      "valid": 10,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_sales_rollup.py",
+      "name": "test_rollups_match_independent_sql_through_edits_and_rollback",
+      "line": 77,
+      "valid": 30,
+      "invalid": 4,
+      "examples": 2
+    },
+    {
+      "file": "backend/tests/test_sales_rollup.py",
+      "name": "test_replace_conflict_invalidates_displaced_day_and_repairs_old_databases",
+      "line": 123,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_suggestions_api.py",
+      "name": "test_status_sequence_matches_model",
+      "line": 110,
+      "valid": 18,
+      "invalid": 1,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_suggestions_api.py",
+      "name": "test_competing_reviews_claim_only_one_transition",
+      "line": 138,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 1
+    },
+    {
+      "file": "backend/tests/test_suggestions_api.py",
+      "name": "test_concurrent_review_never_splits_header_and_events",
+      "line": 152,
+      "valid": 8,
+      "invalid": 0,
+      "examples": 0
+    },
+    {
+      "file": "backend/tests/test_suggestions_api.py",
+      "name": "test_evaluation_without_two_complete_windows_rolls_back",
+      "line": 197,
+      "valid": 12,
+      "invalid": 0,
+      "examples": 2
+    }
+  ],
+  "runtime_dependencies": {
+    "alembic": "1.20.1",
+    "annotated-doc": "0.0.5",
+    "annotated-types": "0.8.0",
+    "anyio": "4.16.0",
+    "bcrypt": "5.0.0",
+    "certifi": "2026.10.23",
+    "click": "8.5.1",
+    "fastapi": "0.162.2",
+    "formulaic": "1.2.2",
+    "h11": "0.16.0",
+    "httpcore": "1.0.9",
+    "httpx": "0.28.1",
+    "idna": "3.20",
+    "interface-meta": "2.0.1",
+    "mako": "1.4.3",
+    "markupsafe": "3.0.4",
+    "narwhals": "2.28.0",
+    "numpy": "2.5.4",
+    "opentelemetry-api": "1.45.2",
+    "packaging": "26.3",
+    "pandas": "3.1.1",
+    "patsy": "1.0.3",
+    "pydantic": "2.14.3",
+    "pydantic-core": "2.50.4",
+    "pydantic-settings": "2.16.2",
+    "pyjwt": "2.15.1",
+    "python-dateutil": "4.0.0",
+    "python-dotenv": "1.2.4",
+    "python-multipart": "0.0.33",
+    "scipy": "1.18.1",
+    "sqlalchemy": "2.1.8",
+    "starlette": "1.10.0",
+    "statsmodels": "0.15.0",
+    "typing-extensions": "4.16.0",
+    "typing-inspection": "0.4.5",
+    "tzdata": "2026.6",
+    "uvicorn": "0.54.0",
+    "wrapt": "2.5.2"
+  },
+  "web_checks": [
+    "21 张业务表及模型字段齐全（{}）",
+    "2 食堂 8 档口 120 菜品（{'canteen': 2, 'stall': 8, 'dish': 120, 'orders': 259949, 'order_item': 416035, 'review': 21091, 'waste_record': 21600}）",
+    "订单规模约 25 万（orders=259949）",
+    "明细不少于订单",
+    "评价与浪费记录非空（review=21091 waste=21600）",
+    "管理员登录拿 JWT",
+    "错误密码拒绝且 msg 明确",
+    "无 token 拒绝",
+    "带 token 取当前用户",
+    "健康检查",
+    "看板营收与 raw SQL 一致（区间 2026-10-08～2026-11-06，营收 1424218.0）",
+    "看板订单数一致",
+    "看板毛利率一致",
+    "看板浪费率一致",
+    "趋势合计等于看板",
+    "档口排行第一与 raw SQL 一致",
+    "四象限 120 菜品全量判定正确",
+    "滞销预警集合与独立计算一致（预警 5 个）",
+    "浪费总量一致",
+    "浪费预警阈值正确（预警 18 个）",
+    "整体浪费率落在 3%～20% 合理区间（rate=0.1147）",
+    "浪费预警有区分度（1～60 个）",
+    "演示数据存在滞销预警",
+    "评价数一致",
+    "营养加权销量一致",
+    "非法区间拒绝且 msg 明确",
+    "不存在菜品 404 且 msg 明确",
+    "Holt-Winters 参与对比的序列数 > 0（pairs=350，回退 10 个）",
+    "同子集 MAE 优于季节朴素基线（HW 3.024 < naive 3.622）",
+    "同子集 MAPE 优于季节朴素基线（HW 0.4847 < naive 0.5762）",
+    "备餐节约测算为正（预计日节约 15.8 份）",
+    "结果序列 = 全部菜品 × 3 时段（360 条）",
+    "每条序列 14 天且含上下界与实际值（5040 个点）",
+    "单菜品回测指标可复现",
+    "预测序列逐点一致",
+    "优化结果固定输入可复现",
+    "动作计数合计 120（{'保留': 72, '推广': 24, '汰换': 24}）",
+    "保底菜品不被汰换",
+    "默认权重下三类动作均出现（{'保留': 72, '推广': 24, '汰换': 24}）",
+    "viewer 无法发起预测",
+    "horizon 越界拒绝且 msg 明确",
+    "不存在优化运行 404",
+    "规则对话产生工具调用与答复",
+    "答复数字来自工具结果",
+    "工具调用已审计（含耗时与状态）",
+    "智能体仅创建草稿建议",
+    "人工审批后生效",
+    "执行登记",
+    "评估闭环且效果落库（effect_count=6）",
+    "状态迁移事件完整（5 条事件）",
+    "周报生成且含核心指标",
+    "周报可检索",
+    "viewer 无法创建工单",
+    "会话归属隔离",
+    "路由守卫拦截未登录",
+    "损坏的登录缓存自动清理并返回登录页",
+    "未认证时不发起经营数据请求",
+    "错误登录提示明确（用户名或密码错误）",
+    "大屏四张图表渲染",
+    "首次导航只请求一次看板汇总",
+    "页面营收与 API 一致（¥1,424,218 vs ¥1,424,218）",
+    "桌面经营大屏四图完整可见（[{\"bottom\":532.296875,\"width\":659,\"rendered\":true},{\"bottom\":532.296875,\"width\":457,\"rendered\":true},{\"bottom\":842.296875,\"width\":457,\"rendered\":true},{\"bottom\":842.296875,\"width\":659,\"rendered\":true}]）",
+    "手机大屏不横向溢出且保留所有指标",
+    "手机导航可进入菜品分析",
+    "重新进入看板失败时不会展示前次缓存",
+    "重试只补发一次请求且恢复原有指标",
+    "组合分析表格渲染（每页 10 行）",
+    "销量排序覆盖全部菜品",
+    "单品分析抽屉打开",
+    "浪费分析标签页图表渲染（3 张 canvas）",
+    "评价分析标签页图表渲染（3 张 canvas）",
+    "营养结构标签页图表渲染（1 张 canvas）",
+    "预测页误差对比与历史渲染（5 条历史）",
+    "手机页面宽度正常 · 预测备餐",
+    "优化页打分结果渲染",
+    "手机页面宽度正常 · 菜单优化",
+    "智能助手历史与工具卡片渲染",
+    "键盘可展开工具参数和结果摘要",
+    "真实 SSE 返回工具结果、营收和客单价",
+    "手机页面宽度正常 · 智能助手",
+    "先选中的会话晚到时不覆盖新会话",
+    "收到终止事件前已展示工具和内容",
+    "断流后结束等待并提示核对历史",
+    "助手仅新增一份待审批草稿并关联优化运行",
+    "工单看板分列渲染",
+    "工单可追溯至优化依据和原始内容",
+    "采纳后状态正确",
+    "执行登记后状态正确",
+    "效果评估并闭环后状态正确",
+    "工单在页面和数据库均已闭环，五条事件与效果指标一致（6 项指标）",
+    "手机页面宽度正常 · 建议工单",
+    "拒绝保存后长标题仍可编辑",
+    "报告中心生成与渲染",
+    "手机页面宽度正常 · 报告中心",
+    "导出文件与当前周报正文逐字一致",
+    "周报保留正文并净化 24 种格式组合",
+    "数据管理页渲染",
+    "手机页面宽度正常 · 数据管理",
+    "取消重建不触发写请求",
+    "生成期间锁定参数和其他写入（7 种失败）",
+    "重建响应丢失时提示核对，不重试并取消重建选项（7 种失败）",
+    "退出登录回登录页",
+    "浏览器无未捕获异常"
+  ],
+  "published_directory_smoke": [
+    "真实 Windows 窗口和独立服务已启动，普通请求被拒绝，耗时 4.28 秒",
+    "重复启动复用原窗口",
+    "示例食堂、7 个经营入口、180 天数据截止日和对话输入框",
+    "正常关窗并释放独立本机端口",
+    "各工作区的账户、订单量、外键和数据库一致性"
+  ],
+  "github_release": {
+    "tag": "v1.0.1",
+    "url": "https://github.com/GitHubZGJ/canteen-agent/releases/tag/v1.0.1",
+    "source_base": "a6a17c8e80ead4a883566429529123c4d8bfc3b8",
+    "benchmark_equivalent_public_commit": "4b813f13aa777534eca78cbfb0b9734b3a949ef1",
+    "benchmark_tree_before_patch": "e2e38856f95889070262582bfefc06cac02179f5",
+    "benchmark_tree_after_patch": "74ac186c975b02915bfab62351016699887d01c2",
+    "windows_x64": [
+      {
+        "name": "CanteenDesk-1.0.1-windows-x64-setup.exe",
+        "size": 67318481,
+        "sha256": "6600e9f688ab736dea220cf1bcc0620b63b65bf884011985e14386806adb6c98",
+        "url": "https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.1/CanteenDesk-1.0.1-windows-x64-setup.exe"
+      },
+      {
+        "name": "CanteenDesk-1.0.1-windows-x64.zip",
+        "size": 116752523,
+        "sha256": "eab5717290c30c6577d21ea1f07715490772489329688c75a02cc6509e8de05b",
+        "url": "https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.1/CanteenDesk-1.0.1-windows-x64.zip"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 206,
+        "sha256": "be1b1971616b317772aa18a5e3c3606e1e4ea9c22fc9a8cf8f37bc004292d4de",
+        "url": "https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.1/SHA256SUMS.txt"
+      }
+    ],
+    "archive_files_verified": 7329
+  }
+}

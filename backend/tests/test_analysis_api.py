@@ -1,5 +1,15 @@
 """分析接口集成测试：API 数字与独立 raw SQL 对照，负向用例连 msg 断言。"""
-from sqlalchemy import text
+from datetime import date, timedelta
+
+from hypothesis import example, given, settings
+from hypothesis import strategies as st
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
+
+from app.core.database import Base
+from app.services import dashboard_service
+from scripts.verify_m2 import slow_dish_ids, timestamp_bounds
+from tests.factories import catalog, sale
 
 RANGE = {"start": "2026-10-24", "end": "2026-11-06"}
 
@@ -121,3 +131,62 @@ def test_analysis_requires_token(client):
     resp = client.get("/api/analysis/portfolio")
     assert resp.status_code == 401
     assert resp.json()["code"] == 2001
+    assert client.get("/api/analysis/summary").status_code == 401
+
+
+def test_analysis_summary_matches_individual_endpoints(client_with_data):
+    client, _ = client_with_data
+    combined = client.get("/api/analysis/summary", params=RANGE).json()["data"]
+    assert set(combined) == {"portfolio", "reviews", "nutrition", "waste"}
+    for name, value in combined.items():
+        assert value["range"] == RANGE
+        assert value == client.get("/api/analysis/" + name, params=RANGE).json()["data"]
+
+
+@settings(max_examples=15, deadline=None)
+@given(day=st.dates(), micros=st.integers(0, 999999))
+@example(day=date(2026, 11, 6), micros=500000)
+@example(day=date.max, micros=999999)
+@example(day=date.min, micros=0)
+def test_raw_reconciliation_includes_the_entire_last_second(day, micros):
+    engine = create_engine("sqlite://")
+    try:
+        Base.metadata.create_all(engine)
+        with Session(engine) as db:
+            catalog(db)
+            sale(db, day, 2, 1)
+            db.execute(text("UPDATE orders SET dining_time=:ts WHERE id=1"),
+                       {"ts": f"{day} 23:59:59.{micros:06d}"})
+            if day < date.max:
+                sale(db, day + timedelta(days=1), 5, 2, hour=0)
+            db.commit()
+            lo, hi = timestamp_bounds(str(day), str(day))
+            raw = db.scalar(text("SELECT COUNT(*) FROM orders WHERE dining_time BETWEEN :lo AND :hi"),
+                            {"lo": lo, "hi": hi})
+            observed = dashboard_service.overview(db, day, day)["kpis"]
+            assert raw == observed["orders"]["value"] == 1
+            assert observed["revenue"]["value"] == 4
+    finally:
+        engine.dispose()
+
+
+@settings(max_examples=45)
+@given(size=st.integers(2, 24), qty=st.integers(1, 30), gap=st.integers(-1, 7), above=st.booleans())
+@example(size=2, qty=1, gap=-1, above=True)
+@example(size=15, qty=1, gap=3, above=False)
+def test_slow_mover_audit_uses_real_menu_size_and_calendar_days(size, qty, gap, above):
+    menu = {i: 1 for i in range(1, size + 1)}
+    menu[size + 1] = 2  # 零销量档口不应被另一档口的高销量触发。
+    days = [(date(2026, 11, 1) + timedelta(days=i)).isoformat() for i in range(8)]
+    daily = []
+    for i, day in enumerate(days):
+        if i != gap:
+            total = qty * 5 * size + (1 if i != 7 or above else 0)
+            daily.extend([(1, day, qty), (2, day, total - qty)])
+    expected = set(range(3, size + 1))
+    if above:
+        expected.add(1)
+    if gap > 0:
+        expected.clear()
+    assert slow_dish_ids(menu, daily, days[0], days[-1]) == expected
+    assert slow_dish_ids(menu, daily, days[2], days[-1]) == set()

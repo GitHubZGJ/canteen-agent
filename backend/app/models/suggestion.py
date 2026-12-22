@@ -1,6 +1,6 @@
 """决策闭环：建议工单、状态流转事件、效果归因。
 
-状态机：draft → approved / rejected → in_progress → evaluating → closed
+状态机：draft 可直接驳回，或依次进入 approved、in_progress、evaluating、closed。
 """
 from datetime import datetime
 
@@ -9,14 +9,12 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
 
-# 工单状态常量，服务层状态机据此校验迁移
-SUGGESTION_STATUSES = ("draft", "approved", "rejected", "in_progress", "evaluating", "closed")
-
 
 class Suggestion(Base):
     __tablename__ = "suggestion"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    dataset_generation: Mapped[int | None]  # 老库无法确认所属批次时只读
     run_id: Mapped[int | None] = mapped_column(ForeignKey("optimization_run.id"), nullable=True)
     type: Mapped[str] = mapped_column(String(32))  # menu_change / forecast_adjust / promotion / other
     title: Mapped[str] = mapped_column(String(128))

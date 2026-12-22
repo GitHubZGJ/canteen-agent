@@ -2,6 +2,7 @@
 
 退出码：0 全部通过；1 存在失败项。
 """
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -12,29 +13,20 @@ from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.main import app
-
-RESULTS = []
-
-
-def check(name: str, cond: bool, detail: str = "") -> None:
-    RESULTS.append(cond)
-    print(f"[{'PASS' if cond else 'FAIL'}] {name}" + (f"（{detail}）" if detail else ""))
-
-
-def parse_sse(text: str) -> list[dict]:
-    events = []
-    for block in text.split("\n\n"):
-        for line in block.splitlines():
-            if line.startswith("data: "):
-                events.append(json.loads(line[len("data: "):]))
-    return events
+from scripts.verification import Checks, login_headers, parse_sse, verify_live_metrics
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--offline", action="store_true", help="仅验证规则模式（默认）")
+    mode.add_argument("--live-llm", action="store_true", help="额外请求已配置的真实模型")
+    args = parser.parse_args()
+    if args.live_llm and not settings.llm_enabled:
+        parser.error("已要求真实模型验收，但缺少模型配置")
+    check = Checks()
     with TestClient(app) as client:
-        admin = client.post("/api/auth/login",
-                            json={"username": "admin", "password": "Admin@123"}).json()["data"]["token"]
-        client.headers["Authorization"] = f"Bearer {admin}"
+        client.headers.update(login_headers(client))
 
         # ---- 规则模式对话：审计与回答 ----
         sid = client.post("/api/agent/sessions", json={"mode": "rule"}).json()["data"]["id"]
@@ -81,31 +73,20 @@ def main() -> None:
         check("周报可检索", client.get(f"/api/reports/{report['id']}").json()["data"]["id"] == report["id"])
 
         # ---- 权限 ----
-        viewer = client.post("/api/auth/login",
-                             json={"username": "viewer", "password": "Viewer@123"}).json()["data"]["token"]
+        viewer_headers = login_headers(client, "viewer")
         denied = client.post("/api/suggestions", json={"type": "other", "title": "越权测试"},
-                             headers={"Authorization": f"Bearer {viewer}"})
+                             headers=viewer_headers)
         check("viewer 无法创建工单", denied.status_code == 403 and denied.json()["msg"] == "权限不足")
         foreign = client.get(f"/api/agent/sessions/{sid}/messages",
-                             headers={"Authorization": f"Bearer {viewer}"})
+                             headers=viewer_headers)
         check("会话归属隔离", foreign.status_code == 403 and foreign.json()["msg"] == "无权访问该会话")
 
-        # ---- 真实 LLM（有 Key 时） ----
-        if settings.llm_enabled:
-            auto_sid = client.post("/api/agent/sessions",
-                                   json={"mode": "auto", "title": "LLM 验收"}).json()["data"]["id"]
-            llm_events = parse_sse(client.post(f"/api/agent/sessions/{auto_sid}/messages",
-                                               json={"content": "看看最近 30 天的经营指标"}).text)
-            modes = [e["mode"] for e in llm_events if e["type"] == "mode"]
-            check("大模型模式完成工具调用", modes == ["llm"]
-                  and any(e["type"] == "tool_call" for e in llm_events)
-                  and any(e["type"] == "message" for e in llm_events))
+        if args.live_llm:
+            check("大模型完成指标查询并生成答复", verify_live_metrics(client))
         else:
-            print("[SKIP] 未配置大模型，仅验证规则模式")
+            print("[SKIP] 默认仅验证规则模式。配置模型并显式传入 --live-llm 才会请求外部服务。")
 
-    failed = RESULTS.count(False)
-    print(f"\n合计 {len(RESULTS)} 项，失败 {failed} 项")
-    sys.exit(1 if failed else 0)
+    check.finish()
 
 
 if __name__ == "__main__":

@@ -140,12 +140,6 @@ export interface DishDetail {
   waste: { prepared: number; wasted: number; rate: number }
 }
 
-export interface DishPage {
-  range: DateRange
-  total: number
-  items: DishStat[]
-}
-
 export interface DishOption {
   id: number
   name: string
@@ -155,6 +149,14 @@ export interface DishOption {
 export interface ForecastMetrics {
   mae: number | null
   mape: number | null
+}
+
+export interface PrepSuggestion {
+  dish_id: number
+  avg_daily_forecast: number
+  suggested_prep: number
+  hist_avg_wasted: number
+  estimated_saving: number
 }
 
 export interface ForecastCreateResult {
@@ -168,13 +170,7 @@ export interface ForecastCreateResult {
   }
   fallback_count: number
   total_estimated_saving: number
-  prep_suggestions: {
-    dish_id: number
-    avg_daily_forecast: number
-    suggested_prep: number
-    hist_avg_wasted: number
-    estimated_saving: number
-  }[]
+  prep_suggestions: PrepSuggestion[]
 }
 
 export interface ForecastPoint {
@@ -182,7 +178,7 @@ export interface ForecastPoint {
   predicted: number
   lower: number
   upper: number
-  actual: number
+  actual: number | null
 }
 
 export interface ForecastSeries {
@@ -192,13 +188,15 @@ export interface ForecastSeries {
   points: ForecastPoint[]
 }
 
-export interface ForecastRunDetail {
-  id: number
-  dish_id: number | null
-  model: string
-  mae: number | null
-  mape: number | null
+export interface ForecastRunDetail extends ForecastRunListItem {
+  archived?: boolean
+  missing_actual_points?: number
+  unassigned_points?: number
+  reconstructed_actual_points?: number
   params: {
+    training_start?: string
+    training_end?: string
+    catalog?: Record<string, { dish_name: string; stall_name: string; canteen_name: string }>
     horizon?: number
     safety_factor?: number
     fallback_count?: number
@@ -206,17 +204,8 @@ export interface ForecastRunDetail {
     seasonal_naive_same_subset?: ForecastMetrics
     holt_winters_pairs?: number
     total_estimated_saving?: number
-    prep_suggestions?: {
-      dish_id: number
-      avg_daily_forecast: number
-      suggested_prep: number
-      hist_avg_wasted: number
-      estimated_saving: number
-    }[]
+    prep_suggestions?: PrepSuggestion[]
   }
-  target_start: string
-  target_end: string
-  created_at: string
   series: ForecastSeries[]
 }
 
@@ -294,11 +283,13 @@ export type AgentEvent =
   | { type: 'tool_result'; tool: string; status: string; latency_ms: number; summary: string }
   | { type: 'fallback'; reason: string }
   | { type: 'message'; content: string }
-  | { type: 'done'; message_id: number; mode: string }
+  | { type: 'done'; message_id: number; mode: string; answer_source?: 'local' }
   | { type: 'error'; message: string }
 
 export interface SuggestionInfo {
+  archived: boolean
   id: number
+  run_id: number | null
   type: string
   title: string
   content: Record<string, unknown>
@@ -363,6 +354,7 @@ export interface GenerateResult {
 }
 
 export interface ImportResult {
+  created_stalls?: number
   total: number
   imported: number
   error_count: number

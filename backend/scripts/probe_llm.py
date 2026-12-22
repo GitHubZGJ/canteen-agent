@@ -1,4 +1,5 @@
 """LLM 接入探测：验证 OpenAI 兼容端点与模型可用性（只读小调用，不打印密钥）。"""
+import argparse
 import sys
 from pathlib import Path
 
@@ -25,14 +26,19 @@ def probe(model: str) -> bool:
                 headers={"Authorization": f"Bearer {settings.llm_api_key}"},
             )
     except httpx.HTTPError as exc:
-        print(f"[FAIL] {model} 网络错误：{exc}")
+        print(f"[FAIL] {model} 网络错误：{type(exc).__name__}")
         return False
     if resp.status_code != 200:
-        print(f"[FAIL] {model} HTTP {resp.status_code}：{resp.text[:200]}")
+        print(f"[FAIL] {model} HTTP {resp.status_code}")
         return False
-    data = resp.json()
-    content = data["choices"][0]["message"]["content"]
-    print(f"[PASS] {model} 实际返回模型={data.get('model')} 内容={content!r}")
+    try:
+        content = resp.json()["choices"][0]["message"]["content"]
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError
+    except (ValueError, IndexError, KeyError, TypeError):
+        print(f"[FAIL] {model} 返回格式无效")
+        return False
+    print(f"[PASS] {model} 已收到非空文本")
     return True
 
 
@@ -40,8 +46,8 @@ if __name__ == "__main__":
     if not settings.llm_enabled:
         print("未配置 LLM，跳过探测（规则模式可用）")
         sys.exit(0)
-    candidates = [settings.llm_model]
-    if "glm-4.5-flash" not in candidates:
-        candidates.append("glm-4.5-flash")
-    results = {m: probe(m) for m in candidates}
-    sys.exit(0 if any(results.values()) else 1)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--also", action="append", default=[], help="额外比较的模型，仅按明确指定调用")
+    models = dict.fromkeys([settings.llm_model, *parser.parse_args().also])
+    results = {model: probe(model) for model in models}
+    sys.exit(0 if results[settings.llm_model] else 1)

@@ -1,29 +1,28 @@
 """看板服务：KPI、趋势、排行、时段热力。"""
+from collections import defaultdict
 from datetime import date, timedelta
 
-import pandas as pd
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app.analytics.metrics import compute_kpis, with_delta
-from app.models import Dish, Order, OrderItem, Review, Stall, WasteRecord
+from app.core.analytics_cache import cached_analysis, consistent_read
+from app.models import Dish, Review, Stall, WasteRecord
 from app.services.common import datetime_range, resolve_range, slot_of_hour
-from app.services.frames import items_frame
+from app.services.sales import hourly, sales
 
 SLOT_ORDER = [("breakfast", "早餐"), ("lunch", "午餐"), ("dinner", "晚餐"), ("other", "其他")]
 WEEKDAY_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 
 
 def _kpi_sums(db: Session, start: date, end: date) -> dict:
-    lo, hi = datetime_range(Order.dining_time, start, end)
-    revenue, cost_total = db.execute(
-        select(func.coalesce(func.sum(OrderItem.amount), 0.0),
-               func.coalesce(func.sum(OrderItem.quantity * Dish.cost), 0.0))
-        .join(Order, OrderItem.order_id == Order.id)
-        .join(Dish, OrderItem.dish_id == Dish.id)
-        .where(lo, hi)
+    facts = sales(db, start, end)
+    cents, cost_total = db.execute(
+        select(func.coalesce(func.sum(facts.c.cents), 0),
+               func.coalesce(func.sum(facts.c.quantity * Dish.cost), 0.0))
+        .join(Dish, facts.c.dish_id == Dish.id)
     ).one()
-    order_count = db.scalar(select(func.count(Order.id)).where(lo, hi))
+    order_count = sum(row[2] for row in _hourly_sales(db, start, end))
     prepared, wasted = db.execute(
         select(func.coalesce(func.sum(WasteRecord.prepared_qty), 0),
                func.coalesce(func.sum(WasteRecord.wasted_qty), 0))
@@ -35,7 +34,7 @@ def _kpi_sums(db: Session, start: date, end: date) -> dict:
         .where(rlo, rhi)
     ).one()
     return {
-        "revenue": float(revenue), "order_count": int(order_count),
+        "revenue": float(cents) / 100, "order_count": int(order_count),
         "cost_total": float(cost_total), "prepared": int(prepared), "wasted": int(wasted),
         "rating_sum": float(rating_sum), "rating_count": int(rating_count),
     }
@@ -46,81 +45,82 @@ def kpi_range(db: Session, start: date, end: date) -> dict:
     return compute_kpis(**_kpi_sums(db, start, end))
 
 
+@cached_analysis
+def _hourly_sales(db: Session, start: date, end: date) -> list:
+    return [[str(d), int(h), n, int(cents)] for d, h, n, cents in db.execute(hourly(db, start, end))]
+
+
+@cached_analysis
 def overview(db: Session, start: date | None, end: date | None) -> dict:
     start, end = resolve_range(db, start, end)
-    current = compute_kpis(**_kpi_sums(db, start, end))
-    span = (end - start).days
-    previous = compute_kpis(**_kpi_sums(db, start - timedelta(days=span + 1),
-                                        start - timedelta(days=1)))
-    df = items_frame(db, start, end)
-    slots = []
-    if len(df):
-        df["slot"] = df["dining_time"].dt.hour.map(slot_of_hour)
-        grouped = df.groupby("slot").agg(orders=("order_id", "nunique"),
-                                         revenue=("amount", "sum"))
-        for key, label in SLOT_ORDER:
-            row = grouped.loc[key] if key in grouped.index else None
-            slots.append({"slot": key, "label": label,
-                          "orders": int(row["orders"]) if row is not None else 0,
-                          "revenue": round(float(row["revenue"]), 2) if row is not None else 0.0})
-    else:
-        slots = [{"slot": k, "label": lb, "orders": 0, "revenue": 0.0} for k, lb in SLOT_ORDER]
+    days = (end - start).days + 1
+    current = kpi_range(db, start, end)
+    previous_end = start.toordinal() - 1
+    previous = (kpi_range(db, date.fromordinal(max(1, start.toordinal() - days)), date.fromordinal(previous_end))
+                if previous_end else compute_kpis(0, 0, 0, 0, 0, 0, 0))
+    groups = defaultdict(lambda: [0, 0])
+    for _, hour, orders, cents in _hourly_sales(db, start, end):
+        group = groups[slot_of_hour(hour)]
+        group[0] += orders
+        group[1] += cents
+    slots = [{"slot": key, "label": label, "orders": groups[key][0], "revenue": groups[key][1] / 100}
+             for key, label in SLOT_ORDER]
     return {"range": {"start": str(start), "end": str(end)},
             "kpis": with_delta(current, previous), "slots": slots}
 
 
+@consistent_read
 def trend(db: Session, start: date | None, end: date | None) -> dict:
     start, end = resolve_range(db, start, end)
-    df = items_frame(db, start, end)
-    all_dates = pd.date_range(start, end).date
-    if len(df):
-        df["d"] = df["dining_time"].dt.date
-        grouped = df.groupby("d").agg(revenue=("amount", "sum"),
-                                      orders=("order_id", "nunique"))
-        grouped = grouped.reindex(all_dates, fill_value=0)
-    else:
-        grouped = pd.DataFrame({"revenue": 0.0, "orders": 0}, index=all_dates)
-    items = [{"date": str(d), "revenue": round(float(row["revenue"]), 2),
-              "orders": int(row["orders"]),
-              "avg_value": round(float(row["revenue"]) / int(row["orders"]), 2)
-              if row["orders"] else 0.0}
-             for d, row in grouped.iterrows()]
+    groups = defaultdict(lambda: [0, 0])
+    for day, _, orders, cents in _hourly_sales(db, start, end):
+        groups[day][0] += orders
+        groups[day][1] += cents
+    items = []
+    for offset in range((end - start).days + 1):
+        day = (start + timedelta(days=offset)).isoformat()
+        orders, cents = groups[day]
+        items.append({"date": day, "orders": orders, "revenue": cents / 100,
+                      "avg_value": round((cents / 100) / orders, 2) if orders else 0.0})
     return {"range": {"start": str(start), "end": str(end)}, "items": items}
 
 
+@cached_analysis
 def ranking(db: Session, start: date | None, end: date | None,
             scope: str = "stall", limit: int = 10) -> dict:
     start, end = resolve_range(db, start, end)
-    lo, hi = datetime_range(Order.dining_time, start, end)
+    facts = sales(db, start, end)
     entity = Stall if scope == "stall" else Dish
-    join_cond = Order.stall_id == Stall.id if scope == "stall" else OrderItem.dish_id == Dish.id
+    entity_id = facts.c.stall_id if scope == "stall" else facts.c.dish_id
     stmt = (
         select(entity.id, entity.name,
-               func.sum(OrderItem.amount).label("revenue"),
-               func.sum(OrderItem.quantity).label("quantity"))
-        .join(Order, OrderItem.order_id == Order.id)
-        .join(entity, join_cond)
-        .where(lo, hi)
+               func.sum(facts.c.cents).label("revenue"),
+               func.sum(facts.c.quantity).label("quantity"))
+        .select_from(facts).join(entity, entity_id == entity.id)
         .group_by(entity.id, entity.name)
-        .order_by(desc("revenue"))
+        .order_by(desc("revenue"), entity.id)
         .limit(limit)
     )
     rows = db.execute(stmt).all()
     return {"range": {"start": str(start), "end": str(end)}, "scope": scope,
-            "items": [{"id": r.id, "name": r.name, "revenue": round(float(r.revenue), 2),
+            "items": [{"id": r.id, "name": r.name, "revenue": round(float(r.revenue) / 100, 2),
                        "quantity": int(r.quantity)} for r in rows]}
 
 
+@consistent_read
 def heatmap(db: Session, start: date | None, end: date | None) -> dict:
     start, end = resolve_range(db, start, end)
-    df = items_frame(db, start, end)
-    if len(df):
-        df["weekday"] = df["dining_time"].dt.dayofweek
-        df["hour"] = df["dining_time"].dt.hour
-        counts = df.groupby(["weekday", "hour"])["order_id"].nunique()
-        hours = sorted(df["hour"].unique().tolist())
-        data = [[hours.index(int(h)), int(w), int(c)] for (w, h), c in counts.items()]
-    else:
-        hours, data = list(range(7, 20)), []
-    return {"range": {"start": str(start), "end": str(end)},
-            "days": WEEKDAY_LABELS, "hours": hours, "data": data}
+    counts = defaultdict(int)
+    for day, hour, orders, _ in _hourly_sales(db, start, end):
+        counts[(date.fromisoformat(day).weekday(), hour)] += orders
+    hours = sorted({h for _, h in counts}) if counts else list(range(7, 20))
+    positions = {h: i for i, h in enumerate(hours)}
+    return {"range": {"start": str(start), "end": str(end)}, "days": WEEKDAY_LABELS,
+            "hours": hours, "data": [[positions[h], w, counts[w, h]] for w, h in sorted(counts)]}
+
+
+@cached_analysis
+def summary(db: Session, start: date | None, end: date | None) -> dict:
+    start, end = resolve_range(db, start, end)
+    return {"overview": overview(db, start, end), "trend": trend(db, start, end)["items"],
+            "ranking": ranking(db, start, end, "stall", 8)["items"], "heatmap": heatmap(db, start, end)}

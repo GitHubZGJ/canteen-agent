@@ -1,12 +1,10 @@
 import { defineStore } from 'pinia'
 import { post } from '../api/http'
 import type { UserInfo } from '../api/types'
+import { clearSession, restoreSession } from './session'
 
 export const useAuthStore = defineStore('auth', {
-  state: () => ({
-    token: localStorage.getItem('token') || '',
-    user: JSON.parse(localStorage.getItem('user') || 'null') as UserInfo | null,
-  }),
+  state: () => restoreSession(localStorage),
   actions: {
     async login(username: string, password: string) {
       const data = await post<{ token: string; user: UserInfo }>('/api/auth/login', {
@@ -21,8 +19,7 @@ export const useAuthStore = defineStore('auth', {
     logout() {
       this.token = ''
       this.user = null
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
+      clearSession(localStorage)
     },
   },
 })

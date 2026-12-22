@@ -1,17 +1,20 @@
 import { createRouter, createWebHistory } from 'vue-router'
-
+import { fetchDashboard } from '../api/dashboard'
+import { useAuthStore } from '../stores/auth'
+const desktop = import.meta.env.MODE === 'desktop'
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/login', component: () => import('../views/LoginView.vue') },
     {
       path: '/',
-      component: () => import('../layouts/MainLayout.vue'),
-      redirect: '/dashboard',
+      component: desktop ? () => import('../desktop/DeskShell.vue') : () => import('../layouts/MainLayout.vue'),
+      redirect: desktop ? '/agent' : '/dashboard',
       children: [
         {
           path: 'dashboard',
           component: () => import('../views/DashboardView.vue'),
+          props: route => ({ initialDashboard: route.meta.initialDashboard }),
           meta: { title: '经营大屏' },
         },
         {
@@ -31,7 +34,7 @@ const router = createRouter({
         },
         {
           path: 'agent',
-          component: () => import('../views/AgentView.vue'),
+          component: desktop ? () => import('../desktop/DeskChat.vue') : () => import('../views/AgentView.vue'),
           meta: { title: '智能助手' },
         },
         {
@@ -54,8 +57,13 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to) => {
-  if (to.path !== '/login' && !localStorage.getItem('token')) return '/login'
+router.beforeEach((to, from) => {
+  if (to.path === '/login') return desktop ? '/agent' : undefined
+  if (!useAuthStore().token) return '/login'
+  if (to.path === '/dashboard' && from.path !== to.path) {
+    // 与页面代码并行下载，仅供本次导航消费。HTTP 层已提示错误，页面保留重试入口。
+    to.meta.initialDashboard = fetchDashboard().catch(() => null)
+  }
 })
 
 export default router

@@ -1,12 +1,12 @@
 """Alembic 环境：URL 与元数据均来自应用配置，SQLite 启用 batch 模式。"""
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
 # 保证任意工作目录下都能导入 app 包
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from alembic import context
-
 from app import models  # noqa: F401  导入全部模型注册 metadata
 from app.core.config import settings
 from app.core.database import Base, engine
@@ -26,7 +26,8 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    with engine.connect() as connection:
+    supplied = context.config.attributes.get("connection")
+    with (nullcontext(supplied) if supplied is not None else engine.connect()) as connection:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

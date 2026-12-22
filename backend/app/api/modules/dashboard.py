@@ -38,3 +38,8 @@ def ranking(start: date | None = None, end: date | None = None,
 def heatmap(start: date | None = None, end: date | None = None,
             db: Session = Depends(get_db)):
     return ok(dashboard_service.heatmap(db, start, end))
+
+
+@router.get("/summary")
+def summary(start: date | None = None, end: date | None = None, db: Session = Depends(get_db)):
+    return ok(dashboard_service.summary(db, start, end))
