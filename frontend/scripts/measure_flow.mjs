@@ -3,7 +3,9 @@ import { chromium } from 'playwright-core'
 import { performance } from 'node:perf_hooks'
 import assert from 'node:assert/strict'
 
-const [base, scenario, count] = process.argv.slice(2)
+const [base, scenario, count, authMode = 'web'] = process.argv.slice(2)
+assert.match(base, /^http:\/\/127\.0\.0\.1:\d{1,5}$/, '基准测试仅允许独立回环服务')
+assert.ok(['web', 'legacy'].includes(authMode))
 const browser = await chromium.launch({ channel: 'msedge', headless: true })
 const times = []
 try {
@@ -12,22 +14,32 @@ try {
     try {
       const page = await context.newPage()
       const startLogin = performance.now()
+      const web = { 'X-Canteen-Client': 'web', Origin: base }
       const auth = await page.request.post(base + '/api/auth/login', {
+        headers: web,
         data: { username: 'admin', password: 'Admin@123' },
       })
       assert.equal(auth.status(), 200)
-      const { token, user } = (await auth.json()).data
-      await context.addInitScript(({ token, user }) => {
-        localStorage.setItem('token', token)
-        localStorage.setItem('user', JSON.stringify(user))
-      }, { token, user })
+      const { context: marker, token, user } = (await auth.json()).data
+      let headers
+      if (authMode === 'legacy') {
+        // 仅供未实现 Cookie 登录的历史对照版本。隔离上下文在本次计时完成后销毁。
+        assert.ok(token && user && !marker)
+        await context.setStorageState({ cookies: [], origins: [{ origin: base, localStorage: [
+          { name: 'token', value: token }, { name: 'user', value: JSON.stringify(user) },
+        ] }] })
+        headers = { Authorization: 'Bearer ' + token }
+      } else {
+        assert.ok(marker && !token)
+        headers = { ...web, 'X-Canteen-Context': marker }
+      }
       const startPage = performance.now()
       await page.goto(base + '/dashboard')
       await page.waitForFunction(() =>
         document.querySelector('[data-testid="kpi-value"]')?.textContent.includes('¥') &&
         document.querySelectorAll('canvas').length >= 4 && !document.querySelector('.el-loading-mask'))
       if (scenario === 'mixed') {
-        const headers = { Authorization: 'Bearer ' + token }
+        // 请求与页面使用同一隔离上下文及同一登录身份。
         const post = async (path, data) => {
           const resp = await page.request.post(base + path, { headers, data })
           assert.equal(resp.status(), 200)

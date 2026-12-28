@@ -2,9 +2,9 @@
 import json
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import ConfigDict, Field, StrictBool, field_validator
 
-from app.schemas.common import RecordId
+from app.schemas.common import InputModel, RecordId
 
 SuggestionType = Literal["menu_change", "forecast_adjust", "promotion", "other"]
 
@@ -17,7 +17,8 @@ def check_content(value: dict) -> dict:
     return value
 
 
-class SuggestionCreate(BaseModel):
+class SuggestionCreate(InputModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     type: SuggestionType = "other"
     title: str = Field(min_length=2, max_length=120)
     content: dict = Field(default_factory=dict)
@@ -26,10 +27,10 @@ class SuggestionCreate(BaseModel):
     _validate_content = field_validator("content")(check_content)
 
 
-class ReviewIn(BaseModel):
-    approve: bool
+class ReviewIn(InputModel):
+    approve: StrictBool
     note: str = Field(default="", max_length=500)
 
 
-class NoteIn(BaseModel):
+class NoteIn(InputModel):
     note: str = Field(default="", max_length=500)

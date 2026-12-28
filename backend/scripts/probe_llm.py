@@ -7,11 +7,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import httpx
 
-from app.core.config import settings
+from app.core.config import model_endpoint, settings
 
 
 def probe(model: str) -> bool:
-    url = settings.llm_base_url.rstrip("/") + "/chat/completions"
+    url = model_endpoint(settings.llm_base_url) + "/chat/completions"
     payload = {
         "model": model,
         "messages": [{"role": "user", "content": "只回复两个字：正常"}],

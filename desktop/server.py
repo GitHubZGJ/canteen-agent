@@ -20,15 +20,33 @@ PROFILES = ("demo", "personal")
 
 
 def configure(database, model=None):
-    # 绝不读取开发机的 .env、数据库或模型环境变量。
-    model = model or {}
+    """启动独立工作区。模型配置无效时保留原文件，允许用户离线重新设置。"""
     os.environ.update(
         CANTEEN_ENV_FILE=os.devnull, DATABASE_URL=f"sqlite:///{database.as_posix()}",
         JWT_SECRET=secrets.token_urlsafe(48), JWT_ALGORITHM="HS256", JWT_EXPIRE_HOURS="24",
         SEED_DEMO_USERS="false", BUSINESS_TIMEZONE="Asia/Shanghai", AGENT_MAX_STEPS="8",
-        LLM_BASE_URL=model.get("url", ""), LLM_MODEL=model.get("name", ""),
-        LLM_API_KEY=model.get("key", ""),
+        LLM_BASE_URL="", LLM_MODEL="", LLM_API_KEY="",
     )
+
+    # 先用隔离配置加载应用，再只在内存中设置通过校验的模型。密钥不写入子进程环境。
+    from app.core.config import Settings, settings
+
+    settings.llm_base_url = settings.llm_model = settings.llm_api_key = ""
+    if model is None:
+        return True
+    if not isinstance(model, dict):
+        return False
+    try:
+        candidate = Settings(_env_file=None, llm_base_url=model.get("url"),
+                             llm_model=model.get("name"), llm_api_key=model.get("key"))
+    except ValueError:
+        return False
+    if not candidate.llm_enabled or not candidate.llm_model.strip():
+        return False
+    settings.llm_base_url = candidate.llm_base_url
+    settings.llm_model = candidate.llm_model
+    settings.llm_api_key = candidate.llm_api_key
+    return True
 
 
 def prepare_sample(path):
@@ -111,13 +129,14 @@ class DesktopOnly:
         await self.app(scope, receive, secured)
 
 
-def create_desktop_app(profile, database, web):
+def create_desktop_app(profile, database, web, *, model_unavailable=False):
     from app.api import include_routers
     from app.core.config import settings
     from app.core.database import SessionLocal, engine, get_db
     from app.core.deps import get_current_user, require_manager
     from app.core.exceptions import register_exception_handlers
     from app.core.migrations import upgrade_database
+    from app.core.request_limits import RequestLimits
     from app.core.response import ok
     from app.core.security import create_token, hash_password
     from app.models import Order, User
@@ -142,6 +161,7 @@ def create_desktop_app(profile, database, web):
         owner_id = owner.id
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(RequestLimits)
     register_exception_handlers(app)
     include_routers(app)
     app.state.session_factory = SessionLocal
@@ -151,12 +171,13 @@ def create_desktop_app(profile, database, web):
     @app.post("/api/desktop/session")
     def sign_in(db: Database):
         user = db.get(User, owner_id)
-        if not user or user.username != OWNER:
+        if not user or user.username != OWNER or user.role != "admin":
             raise HTTPException(403)
         return ok({
             "token": create_token(user.id, user.role, user.session_version),
             "user": {"id": user.id, "username": user.username, "role": user.role},
             "profile": profile, "model": settings.llm_model if settings.llm_enabled else "",
+            "modelUnavailable": model_unavailable,
             "endpoint": settings.llm_base_url if settings.llm_enabled else "",
         })
 
@@ -212,10 +233,12 @@ def serve():
         raise ValueError("缺少桌面会话凭据")
     profile = options["profile"]
     database = workspace(Path(options["home"]), profile, ROOT / "sample.db")
-    configure(database, options.get("model"))
+    configured = configure(database, options.get("model"))
+    del options, line
     import uvicorn
 
-    app = create_desktop_app(profile, database, ROOT / "www")
+    app = create_desktop_app(profile, database, ROOT / "www", model_unavailable=not configured)
+    os.environ.pop("JWT_SECRET", None)
     from app.core.database import engine
 
     with socket.socket() as sock:

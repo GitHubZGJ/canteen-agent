@@ -181,7 +181,8 @@ def main():
                             assert result["run_id"] > 0
                 else:
                     data = subprocess.check_output(
-                        ["node", "scripts/measure_flow.mjs", url, scenario, str(count)],
+                        ["node", "scripts/measure_flow.mjs", url, scenario, str(count),
+                         "web" if (root / "backend/app/core/web_session.py").is_file() else "legacy"],
                         cwd=ROOT / "frontend", timeout=600)
                     samples = json.loads(data)
                 timings[phase] = [round(n, 2) for n in samples]

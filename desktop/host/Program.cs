@@ -12,7 +12,7 @@ namespace CanteenDesk
     internal static class Program
     {
         internal const string Title = "膳见 · 食堂助手";
-        internal const string Version = "1.0.1";
+        internal const string Version = "1.0.2";
         internal static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
         internal static string Home;
         internal static int ActivateMessage;

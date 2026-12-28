@@ -1,18 +1,18 @@
 # 膳见 · 校园食堂经营分析与决策助手
 
-[![CI](https://github.com/GitHubZGJ/canteen-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/GitHubZGJ/canteen-agent/actions/workflows/ci.yml) · [下载 Windows 版 v1.0.1](https://github.com/GitHubZGJ/canteen-agent/releases/tag/v1.0.1)
+[![CI](https://github.com/GitHubZGJ/canteen-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/GitHubZGJ/canteen-agent/actions/workflows/ci.yml) · [下载 Windows 版 v1.0.2](https://github.com/GitHubZGJ/canteen-agent/releases/tag/v1.0.2)
 
 食堂经理可以从一条滞销预警出发，查看菜品销量与毛利，回测备餐量，再把菜单调整建议交给人审批。执行后，系统保留前后两个窗口的经营指标、流转记录和可导出的周报。没有大模型密钥也能走完整条演示流程。
 
-[Windows 桌面版](docs/desktop.md) · [交接与排查报告](docs/handover.md) · [三分钟面试演示](docs/interview.md) · [架构与指标口径](docs/architecture.md) · [部署与备份](docs/deployment.md) · [桌面交付与回归](docs/benchmarks/desktop-1.0.1.json) · [Web 优化基线](docs/benchmarks/verification.json)
+[Windows 桌面版](docs/desktop.md) · [交接与排查报告](docs/handover.md) · [安全审查](docs/security-review.md) · [代码清理记录](docs/unused-code.md) · [三分钟面试演示](docs/interview.md) · [架构与指标口径](docs/architecture.md) · [部署与备份](docs/deployment.md) · [桌面交付与回归](docs/benchmarks/desktop-1.0.2.json) · [Web 优化基线](docs/benchmarks/verification.json)
 
-## Windows 桌面版 1.0.1
+## Windows 桌面版 1.0.2
 
-[下载安装程序](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.1/CanteenDesk-1.0.1-windows-x64-setup.exe) · [下载免安装 ZIP](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.1/CanteenDesk-1.0.1-windows-x64.zip) · [SHA-256 校验文件](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.1/SHA256SUMS.txt)
+[下载安装程序](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.2/CanteenDesk-1.0.2-windows-x64-setup.exe) · [下载免安装 ZIP](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.2/CanteenDesk-1.0.2-windows-x64.zip) · [SHA-256 校验文件](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.2/SHA256SUMS.txt)
 
 双击安装程序，或完整解压 ZIP 后打开 `CanteenDesk\膳见.exe`。首次启动默认进入“示例食堂”，无需登录、Docker 或模型密钥。点击“看经营指标”，按 Enter 即可演示。
 
-**从旧版升级前，先在“设置 → 常规”分别备份工作区。** 1.0.1 保留旧工单，但缺少数据集标识的工单仅可查看。已导入的错误年份可在“数据管理 → 更正订单时间”中处理。重传评价时请沿用原始 `review_id`。[升级与数据核对](docs/desktop.md#从-100-升级)
+**从旧版升级前，先在“设置 → 常规”分别备份工作区。** 完全退出旧版，安装 1.0.2 或将 ZIP 完整解压到新目录。首次进入工作区时会自动升级数据库。旧版模型连接若不符合新规则，仍可使用本地模式。[升级与数据核对](docs/desktop.md#升级到-102)
 
 用 **Ctrl+K** 搜索功能和最近对话，**Ctrl+N** 新建会话，**Ctrl+B** 收起侧栏，**Ctrl+,** 打开设置。左上角切换到独立的“我的食堂”，从“数据管理”导入自己的菜品和订单。首次导入菜品时填写“归属食堂”，按有效行建立缺少的档口。
 
@@ -20,7 +20,7 @@
 
 [使用、备份和本机构建](docs/desktop.md) · [原生窗口](desktop/host/DeskWindow.cs) · [桌面服务](desktop/server.py) · [成品验收](desktop/verify.py)
 
-桌面版面向单个 Windows 账户，需要 .NET Framework 4.8 和系统 WebView2 运行时。主程序及安装包均未签名。请从 [GitHub Releases](https://github.com/GitHubZGJ/canteen-agent/releases/tag/v1.0.1) 下载程序，仓库的 Source code 压缩包仅含源码。多人协作可沿用下方的 Web 部署和角色权限。
+桌面版面向单个 Windows 账户，需要 .NET Framework 4.8 和系统 WebView2 运行时。主程序及安装包均未签名。请从 [GitHub Releases](https://github.com/GitHubZGJ/canteen-agent/releases/tag/v1.0.2) 下载程序，仓库的 Source code 压缩包仅含源码。多人协作可沿用下方的 Web 部署和角色权限。
 
 在 1.0.0 上用同一安装目录的 6 个独立副本做 3 轮对照，预编译随包 Python 依赖后，从启动到可输入的中位耗时从 8.94 秒降到 5.25 秒，缩短 41.3%。测量包含首次复制示例库与自动检测开销。[启动原始样本及整机验收](docs/benchmarks/desktop.json)
 
@@ -70,7 +70,9 @@ docker @dc exec -T backend python scripts/generate_data.py --days 180 --seed 42 
 | 食堂经理 | manager | Manager@123 |
 | 只读浏览 | viewer | Viewer@123 |
 
-演示账号只在显式开启播种且用户表为空时创建。正式环境保持 `SEED_DEMO_USERS=false`，用 [set_password.py](backend/scripts/set_password.py) 初始化管理员并轮换已有演示密码。真实模型、数据库迁移和恢复流程见[部署手册](docs/deployment.md)。
+当前源码只在显式开启播种且用户表为空时创建演示账号。关闭开关并重启后，仍使用对应公开密码的预置账号及其旧会话将无法通过校验。正式环境保持 `SEED_DEMO_USERS=false`，用 [set_password.py](backend/scripts/set_password.py) 初始化管理员并轮换已有演示密码。真实模型、数据库迁移和恢复流程见[部署手册](docs/deployment.md)。
+
+**Web 升级提示**　1.0.2 引入同源 HttpOnly Cookie 和持久化会话注销。请先备份数据库，再同步更新前后端并重新登录。非回环地址请通过同源 HTTPS 访问。下方计时来自此前的 Web 版优化对照。
 
 ## Web 版优化实测
 
@@ -97,7 +99,7 @@ docker @dc exec -T backend python scripts/generate_data.py --days 180 --seed 42 
 
 ## 本地开发与测试
 
-1.0.1 在本机通过 208 项后端、8 项桌面服务、11 项 Node、54 项业务和 49 项 Edge 检查，另通过 10 组 Compose 验收、38 项安装包与原生窗口检查。种子 42 下，94 条后端属性和 5 条桌面服务属性合计通过 2,047 个有效生成样本。各层检查有重叠。[逐项结果与验证边界](docs/benchmarks/desktop-1.0.1.json)
+1.0.2 在本机通过 246 项后端、11 项桌面服务、14 项 Node、54 项业务和 52 项 Edge 检查，另通过 12 组 Compose 验收、39 项安装包与原生窗口检查。种子 42 下，109 条属性测试合计通过 2,183 个有效生成样本。各层检查有重叠。升级与重启后，个人工作区的 13 张表逐行一致。[逐项结果与验证边界](docs/benchmarks/desktop-1.0.2.json)
 
 本次使用 Python 3.12.3、Node.js 24.11.0 和 Edge。按[本地开发步骤](docs/deployment.md#方式二--本地开发)安装后，在仓库根目录执行以下命令。验收脚本使用临时数据库，关闭外部模型。性能测量请在其他测试结束后单独运行。
 

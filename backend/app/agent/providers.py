@@ -1,12 +1,12 @@
 """大模型适配层：OpenAI 兼容函数调用；无 Key 返回 None（走规则模式）。"""
 import httpx
 
-from app.core.config import settings
+from app.core.config import model_endpoint, settings
 
 
 class OpenAICompatProvider:
     def chat(self, messages: list[dict], tools: list[dict]) -> dict:
-        url = settings.llm_base_url.rstrip("/") + "/chat/completions"
+        url = model_endpoint(settings.llm_base_url) + "/chat/completions"
         payload = {
             "model": settings.llm_model,
             "messages": messages,

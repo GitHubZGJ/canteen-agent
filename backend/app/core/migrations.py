@@ -16,6 +16,7 @@ UPDATE_GUARDS = "ef491b2d0768"
 SESSION_VERSION = "f038a623ae14"
 DATASET_ORIGIN = "fc52ea6a04d1"
 DATASET_INTEGRITY = "42b33fce9270"
+SESSION_REVOCATION = "73ea6d93421a"
 
 
 def _config(connection):
@@ -72,6 +73,8 @@ def _adopt_legacy(conn):
         revision = DATASET_ORIGIN
     if "dataset_epoch" in tables:
         revision = DATASET_INTEGRITY
+    if "revoked_session" in tables:
+        revision = SESSION_REVOCATION
     # 参考库由冻结的迁移脚本生成，避免未来 ORM 改动改变识别规则。
     reference = create_engine("sqlite://")
     try:
@@ -87,7 +90,7 @@ def _adopt_legacy(conn):
         token = conn.exec_driver_sql("SELECT id, typeof(token), length(token) FROM analytics_revision").all()
         if token != [(1, "blob", 16)]:
             raise RuntimeError(failure)
-    if revision in (UPDATE_GUARDS, SESSION_VERSION, DATASET_ORIGIN, DATASET_INTEGRITY):
+    if revision in (UPDATE_GUARDS, SESSION_VERSION, DATASET_ORIGIN, DATASET_INTEGRITY, SESSION_REVOCATION):
         rebuild_sales(conn)
     command.stamp(_config(conn), revision)
 

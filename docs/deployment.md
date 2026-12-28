@@ -80,15 +80,15 @@ Pop-Location
 | --- | --- |
 | `DATABASE_URL` | 本机默认项目 `data/canteen.db`。Compose 固定为 `sqlite:////data/canteen.db` |
 | `JWT_SECRET` | 启动必填，去掉两端空白后至少 32 个 UTF-8 字节。应随机生成 |
-| `JWT_EXPIRE_HOURS`、`JWT_ALGORITHM` | 默认 24 小时和 HS256。Compose 不转发自定义算法 |
+| `JWT_EXPIRE_HOURS`、`JWT_ALGORITHM` | 默认 24 小时，可配置 1–8,760 小时。仅接受 HS256 |
 | `BUSINESS_TIMEZONE` | 默认 Asia/Shanghai，使用 IANA 时区名 |
-| `SEED_DEMO_USERS` | 默认 false。仅为用户表为空的演示库显式开启 |
-| `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL` | 三项齐全才启用外部模型，缺任一项走规则模式。基础地址后追加 `/chat/completions` |
-| `AGENT_MAX_STEPS` | 默认 8，控制模型单轮的工具调用数 |
+| `SEED_DEMO_USERS` | 默认 false。仅在隔离的演示库显式开启。关闭后拒绝仍使用对应公开密码的预置账号 |
+| `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL` | 三项齐全才启用外部模型，缺任一项走规则模式。远程地址须为 HTTPS，回环地址支持 HTTP。禁止在地址内嵌凭据、查询和片段。访问密钥只能含可见 ASCII 字符，最长 4,096 字符。地址后追加 `/chat/completions` |
+| `AGENT_MAX_STEPS` | 默认 8，可配置 1–64，控制模型单轮的工具调用数 |
 | `CANTEEN_BIND_HOST` | Compose 默认 127.0.0.1 |
 | `UI_BASE_URL`、`UI_SCREENSHOT_DIR` | 浏览器脚本可覆盖服务地址和截图目录。优先使用下方隔离验收入口 |
 
-本机演示账号为 `admin / Admin@123`、`manager / Manager@123`、`viewer / Viewer@123`。关闭播种不会删除已创建的账号。正式部署保持 `SEED_DEMO_USERS=false`，完成启动迁移后，用以下命令之一交互初始化管理员或更新密码。
+本机演示账号为 `admin / Admin@123`、`manager / Manager@123`、`viewer / Viewer@123`。关闭播种并重启后，已有账号仍会保留。仍使用各自公开演示密码的账号将无法登录，原令牌也无法通过检查。已改为独立密码的预置账号可继续使用。正式部署保持 `SEED_DEMO_USERS=false`，完成启动迁移后，用以下命令之一交互初始化管理员或更新密码。
 
 ```powershell
 .\backend\.venv\Scripts\python.exe backend/scripts/set_password.py admin
@@ -97,11 +97,18 @@ docker compose exec backend python scripts/set_password.py admin
 
 命令使用当前环境指向的数据库。只有 `admin` 可以由该脚本从零创建，其他名称要求用户已存在。密码至少 12 个字符且不超过 72 个 UTF-8 字节。接手旧演示库时分别轮换三个账号。改密令该用户旧令牌失效，轮换签名密钥会影响所有账号。
 
+### 升级登录与反向代理
+
+1. **先备份，再同步升级后端和前端。** 1.0.2 新增 `revoked_session` 表。前端首次加载会清理旧版登录缓存，请重新登录。升级前签发的 Bearer 令牌仍按签名、有效期、账号状态和版本核验。若有泄露迹象，应立即轮换受影响的密钥，并同步更新使用方。
+2. 本机演示使用 `http://127.0.0.1` 或 `http://localhost`。远程浏览器从同一个 HTTPS 站点访问页面和 `/api/`。TLS 可在受信的反向代理终止。代理须保留外部 `Host` 及非默认端口，透传浏览器的 `Origin` 以及会话请求头。默认 Compose 只提供回环 HTTP。对外部署还应限制后端直连、关闭或保护调试文档，并在网关配置独立的流量限制。
+3. 使用浏览器的 **退出登录** 会在后端撤销当前会话。若退出时网络中断，请恢复连接后再次退出。已提交的数据不会被撤回。CLI 登录保留原 Bearer 接口，调用 `POST /api/auth/logout` 可注销该令牌。
+4. JSON 请求最多 128 KiB，查询串最多 8 KiB。日期使用 `YYYY-MM-DD`。重建和审批开关使用 JSON 布尔值。CSV 只接收单文件表单，完整表单上限 6 MiB，文件上限 5 MiB。详见[安全审查与回归](security-review.md)。
+
 ## 数据准备、迁移和备份
 
-- 首次启动自动升级至 [当前迁移](../backend/alembic/versions/42b33fce9270_dataset_integrity.py)。无版本标记的 SQLite 库先核对结构，未知结构会拒绝接管。不要为绕过报错手工盖章。已标记的历史库仍应先对副本升级、检查外键、比对订单和回测点数。旧库升级后，不能追溯批次的数据来源保留为待确认。没有数据集代次的历史工单保留原状态供查阅，不再允许审批、执行或评估。请使用升级前备份回退，勿用旧版本直接连接升级后的库。
+- 首次启动自动升级至 [当前迁移](../backend/alembic/versions/73ea6d93421a_revoked_sessions.py)。无版本标记的 SQLite 库先核对结构，未知结构会拒绝接管。不要为绕过报错手工盖章。已标记的历史库仍应先对副本升级、检查外键、比对订单和回测点数。旧库升级后，不能追溯批次的数据来源保留为待确认。没有数据集代次的历史工单保留原状态供查阅，不再允许审批、执行或评估。请使用升级前备份回退，勿用旧版本直接连接升级后的库。
 - `generate_data.py` 无 `--reset` 且发现食堂后会拒绝重复生成。重建会替换食堂、档口、菜单、订单、评价、浪费等经营事实。已有回测引用的菜品、档口或食堂身份若不再匹配，整批回滚。匹配时保留回测点和归档周报，老回测缺失的实际量仍会按当前经营数据重算。仅在确认可重建的独立演示库使用。生成界面允许 30–365 天，命令行默认 180 天，截至 2026-11-06。
-- CSV [模板](../backend/app/data_templates) 含菜品、订单、评价。空库还需先提供食堂和档口主数据。编码支持 UTF-8 和 GB18030，每次最多 5,000 条数据行且文件不超过 5 MiB。错误示例最多返回 20 条。Nginx 接收 6 MiB 的请求体，给表单边界留空间，文件上限仍由后端检查。[Nginx 文档](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size)
+- CSV [模板](../backend/app/data_templates) 含菜品、订单、评价。空库首次导入菜品时提供归属食堂，按有效记录建立缺少的档口。编码支持 UTF-8 和 GB18030，每次最多 5,000 条数据行且文件不超过 5 MiB。错误示例最多返回 20 条。Nginx 接收 6 MiB 的请求体，给表单边界留空间，文件上限仍由后端检查。[Nginx 文档](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size)
 - 启用 WAL 时不要在有写入的情况下只复制主文件。下面是本机默认库的 SQLite 在线备份示例，源文件以只读模式打开，备份文件名随机。自定义数据库请改为实际文件路径，另行保管备份。
 
 ```powershell

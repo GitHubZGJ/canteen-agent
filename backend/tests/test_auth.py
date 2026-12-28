@@ -189,7 +189,8 @@ def test_login_window_tracks_only_recent_account_failures(steps):
 
 
 def test_login_limit_reserves_concurrent_slots_and_bounds_memory(client, monkeypatch):
-    limiter = auth_service.LoginAttempts(1, 60, capacity=5)
+    now = 0
+    limiter = auth_service.LoginAttempts(1, 60, capacity=5, clock=lambda: now)
     monkeypatch.setattr(auth_service, "attempts", limiter)
     with limiter.reserve("admin"):
         response = login(client, "admin", "Admin@123")
@@ -199,6 +200,11 @@ def test_login_limit_reserves_concurrent_slots_and_bounds_memory(client, monkeyp
         with pytest.raises(BizException), limiter.reserve(str(i)):
             raise BizException(ERR_BAD_CREDENTIALS, "模拟失败")
     assert len(limiter.recent) == 5
+    assert list(limiter.recent) == [str(i) for i in range(5)]
+    with pytest.raises(BizException) as saturated, limiter.reserve("new"):
+        pytest.fail("容量已满时不能提前淘汰限流记录")
+    assert saturated.value.http_status == 429
+    now += 60
     with pytest.raises(RuntimeError), limiter.reserve("unexpected"):
         raise RuntimeError()
     assert "unexpected" not in limiter.recent

@@ -32,7 +32,8 @@ const browser = await chromium.launch({ executablePath, headless: true })
 try {
   const desktop = { width: 1440, height: 900 }
   const mobile = { width: 390, height: 844 }
-  const page = await browser.newPage({ viewport: desktop, reducedMotion: 'reduce' })
+  const browserContext = await browser.newContext({ viewport: desktop, reducedMotion: 'reduce' })
+  const page = await browserContext.newPage()
   const fits = () => page.evaluate(() => {
     const root = document.querySelector('.el-main')
     return document.body.scrollWidth <= innerWidth + 1 && (!root || root.scrollWidth <= root.clientWidth + 1)
@@ -90,12 +91,24 @@ try {
     () => document.querySelector('[data-testid="kpi-value"]')?.textContent?.includes('¥'), undefined, { timeout: 20000 })
   await page.waitForFunction(() => document.querySelectorAll('canvas').length >= 4, undefined, { timeout: 20000 })
   check('大屏四张图表渲染', true)
-  check('首次导航只请求一次看板汇总', dashboardRequests === 1)
+  check('首次导航只请求一次看板汇总', dashboardRequests === 1, '实际 ' + dashboardRequests + ' 次')
 
   // 4. KPI 数字与 API 一致
-  const token = await page.evaluate(() => localStorage.getItem('token'))
+  const webHeaders = { 'X-Canteen-Client': 'web', Origin: base }
+  const identity = await page.request.get(base + '/api/auth/me', { headers: webHeaders })
+  const { context } = (await identity.json()).data
+  const sessionHeaders = { ...webHeaders, 'X-Canteen-Context': context }
+  const cookie = (await page.context().cookies(base + '/api/auth/me')).find(c => c.name === 'canteen_session')
+  check('浏览器登录凭据仅在 HttpOnly Cookie 中，脚本存储不留令牌',
+    cookie?.httpOnly && cookie.sameSite === 'Strict' && Boolean(context) &&
+    await page.evaluate(() => !localStorage.getItem('token') && !sessionStorage.getItem('token') &&
+      !localStorage.getItem('user') && !document.cookie.includes('canteen_session=')))
+  const peer = await page.context().newPage()
+  await peer.goto(base + '/reports')
+  await peer.getByRole('button', { name: '生成周报' }).waitFor()
+  check('同源新标签页通过服务端恢复会话', peer.url().endsWith('/reports'))
   const resp = await page.request.get(`${base}/api/dashboard/overview`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: sessionHeaders,
   })
   const kpis = (await resp.json()).data.kpis
   const expected = `¥${kpis.revenue.value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`
@@ -138,7 +151,7 @@ try {
   check('组合分析表格渲染', rowCount === 10, `每页 ${rowCount} 行`)
   await screenshot('dishes_portfolio.png')
   const allDishes = (await (await page.request.get(base + '/api/analysis/portfolio', {
-    headers: { Authorization: 'Bearer ' + token },
+    headers: sessionHeaders,
   })).json()).data.dishes
   const firstByQty = allDishes.toSorted((a, b) => a.quantity - b.quantity || a.dish_id - b.dish_id)[0]
   const quantityHeader = page.locator('.el-tab-pane:visible th').filter({ hasText: '销量' }).first()
@@ -169,9 +182,9 @@ try {
   await screenshot('dishes_nutrition.png')
 
   // 8. 预测备餐页：预置一次单菜品运行后走查渲染
-  const token2 = await page.evaluate(() => localStorage.getItem('token'))
+  // 后续对账使用当前页面的会话标识，认证 Cookie 由浏览器上下文附带。
   await page.request.post(`${base}/api/forecast/runs`, {
-    headers: { Authorization: `Bearer ${token2}` },
+    headers: sessionHeaders,
     data: { dish_id: 1, horizon: 14 },
   })
   await page.click('.el-menu-item:has-text("预测备餐")')
@@ -198,7 +211,7 @@ try {
   // 10. 智能助手页（规则模式会话，避免依赖外网）
   const api = async (path, method = 'get', data) => {
     const resp = await page.request[method](`${base}${path}`, {
-      headers: { Authorization: `Bearer ${token2}` },
+      headers: sessionHeaders,
       data,
     })
     if (!resp.ok()) throw new Error(`验收请求 ${path} 失败（${resp.status()}）`)
@@ -208,7 +221,7 @@ try {
   const sess = (await api('/api/agent/sessions', 'post', { mode: 'rule', title: '近期经营复盘' })).data
   // SSE 接口返回事件流，不能按 JSON 解析
   await page.request.post(`${base}/api/agent/sessions/${sess.id}/messages`, {
-    headers: { Authorization: `Bearer ${token2}` },
+    headers: sessionHeaders,
     data: { content: '分析菜品结构，有哪些滞销菜' },
   })
   await page.click('.el-menu-item:has-text("智能助手")')
@@ -424,6 +437,12 @@ try {
   await page.click('.el-dropdown-menu__item:has-text("退出登录")')
   await page.waitForURL('**/login', { timeout: 10000 })
   check('退出登录回登录页', page.url().endsWith('/login'))
+  await peer.waitForURL('**/login', { timeout: 10000 })
+  const signedOut = await page.request.get(base + '/api/auth/me', { headers: webHeaders })
+  check('退出后其他标签页同步退出，登录 Cookie 已过期',
+    peer.url().endsWith('/login') && signedOut.status() === 401 &&
+    !(await page.context().cookies(base + '/api/auth/me')).some(c => c.name === 'canteen_session'))
+  await peer.close()
   check('浏览器无未捕获异常', !pageErrors.length, pageErrors.join(' | '))
 } finally {
   await browser.close()

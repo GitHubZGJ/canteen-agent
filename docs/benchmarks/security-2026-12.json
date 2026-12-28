@@ -1,0 +1,135 @@
+{
+  "verified_utc": [
+    "2026-12-27",
+    "2026-12-28"
+  ],
+  "base_commit": "869a44b375dcd486ef1cd355191461f3647b0c1c",
+  "scope": "Local changes after v1.0.1. Aggregate results from isolated, offline verification. No live model, account database or deployment.",
+  "secret_checks": {
+    "tracked": 245,
+    "local_commits": 9,
+    "blobs": 369,
+    "bytes": 3947007,
+    "current_values": 2,
+    "scanned_findings": 0,
+    "release_assets_hash_verified": 3,
+    "zip_members": 7329,
+    "tracked_ref": "base commit",
+    "tracked_private_dotenv": false,
+    "exact_match_encodings": [
+      "UTF-8",
+      "UTF-16LE"
+    ],
+    "original_build_files": {
+      "web": 57,
+      "desktop": 7329
+    },
+    "current_build_files": {
+      "web": 57,
+      "desktop": 7332
+    },
+    "limits": "Compares configured JWT_SECRET and LLM_API_KEY. Exact matches do not establish that previous values were never exposed."
+  },
+  "permission_contract": {
+    "scope": "/api routes registered from app.api.modules; excludes built-in docs and desktop host endpoints",
+    "before": {
+      "operations": 40,
+      "authenticated": 38,
+      "manager_or_admin": 11
+    },
+    "after": {
+      "operations": 41,
+      "authenticated": 39,
+      "manager_or_admin": 11
+    },
+    "public": [
+      "GET /api/health",
+      "POST /api/auth/login"
+    ]
+  },
+  "tests": {
+    "seed": 42,
+    "backend": {
+      "passed": 246,
+      "failed": 0,
+      "seconds": 163.09,
+      "hypothesis": {
+        "properties": 102,
+        "passing": 2050,
+        "invalid": 50,
+        "failing": 0
+      }
+    },
+    "desktop_service_and_build": {
+      "passed": 11,
+      "failed": 0,
+      "seconds": 1.66,
+      "hypothesis": {
+        "properties": 7,
+        "passing": 133,
+        "invalid": 0,
+        "failing": 0
+      }
+    },
+    "node": {
+      "passed": 14,
+      "failed": 0
+    },
+    "vue_unused_and_types": "passed",
+    "web_and_desktop_build": "passed",
+    "ruff_default": "passed",
+    "pip_check": "passed",
+    "additional_ruff_unread_arguments": 17,
+    "acceptance": {
+      "M1": 10,
+      "M2": 17,
+      "M3": 15,
+      "M4_offline": 12,
+      "edge": 52,
+      "docker_compose_groups": 12,
+      "desktop_native": 39,
+      "failed": 0
+    }
+  },
+  "workflow_compatibility": {
+    "scenario": "mixed",
+    "compared_to": "869a44b",
+    "samples_per_version": {
+      "first": 1,
+      "repeat": 1,
+      "after_write": 1
+    },
+    "orders": 259949,
+    "order_items": 416035,
+    "business_table_digests_equal": true,
+    "final_report_sha256": "7cd2a16e7b227436d3eccdac4b8815787f80accdcb5d204d8816febc496e834f",
+    "purpose": "Business output consistency only. No speedup inferred."
+  },
+  "desktop_preview": {
+    "published": false,
+    "signed": false,
+    "bytes": 67326941,
+    "sha256": "ddae5c05df09b8f98ae33f4e68137bc9046aeddd71b3f4e6ecdb726ee061e793",
+    "installer_extracted_unchanged_files": 7332,
+    "package_directories_checked": 964,
+    "matching_project_files": 90
+  },
+  "unused_review": {
+    "python_files": 131,
+    "python_function_defs": 718,
+    "python_classes": 62,
+    "frontend_files": 54,
+    "frontend_named_exports": 108,
+    "frontend_module_only_interfaces": 12,
+    "style_class_names": 119,
+    "csharp_files": 5,
+    "candidate_groups": 2,
+    "removed_groups": 0
+  },
+  "migration": {
+    "head": "73ea6d93421a",
+    "versions": 11,
+    "orm_tables": 22,
+    "applied_to_user_database": false
+  }
+}

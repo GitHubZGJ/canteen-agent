@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -42,9 +43,11 @@ namespace CanteenDesk
             if (!Uri.TryCreate(url, UriKind.Absolute, out endpoint) ||
                 (endpoint.Scheme != "https" && !(endpoint.Scheme == "http" && endpoint.IsLoopback)) ||
                 !String.IsNullOrEmpty(endpoint.UserInfo + endpoint.Query + endpoint.Fragment) ||
+                endpoint.Port == 0 || url.Any(ch => Char.IsControl(ch) || Char.IsWhiteSpace(ch)) ||
+                url.IndexOfAny(new[] { '?', '#', '\\' }) >= 0 || url.Contains("%00") ||
                 url.Length > 1024 || name.Length > 160 || key.Length > 4096 ||
                 String.IsNullOrWhiteSpace(name) || String.IsNullOrWhiteSpace(key) ||
-                key.Contains("\r") || key.Contains("\n"))
+                key.Any(ch => ch < '!' || ch > '~'))
                 throw new ArgumentException("model");
             var data = Encoding.UTF8.GetBytes(json.Serialize(new { url = url.TrimEnd('/'), name, key }));
             Program.WriteAtomic(credentials, ProtectedData.Protect(data, null, DataProtectionScope.CurrentUser));
@@ -61,12 +64,15 @@ namespace CanteenDesk
             try
             {
                 byte[] bytes = ProtectedData.Unprotect(File.ReadAllBytes(credentials), null, DataProtectionScope.CurrentUser);
-                return json.Deserialize<Dictionary<string, string>>(Encoding.UTF8.GetString(bytes));
+                return json.Deserialize<Dictionary<string, string>>(Encoding.UTF8.GetString(bytes))
+                    ?? new Dictionary<string, string>();
             }
-            catch (CryptographicException)
+            catch (Exception ex)
             {
+                if (!(ex is CryptographicException || ex is ArgumentException ||
+                      ex is InvalidOperationException || ex is FormatException)) throw;
                 Program.Log("model configuration unavailable; using local rules");
-                return null;
+                return new Dictionary<string, string>();
             }
         }
 

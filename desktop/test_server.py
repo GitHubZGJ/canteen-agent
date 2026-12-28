@@ -9,6 +9,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from desktop.build import validate_package_entry
 from desktop.server import DesktopOnly, configure, workspace
 
 AUTHORITY = "127.0.0.1:37231"
@@ -121,3 +122,49 @@ def test_new_process_settings_drop_inherited_credentials_and_rotate_signing_key(
         assert len(first) >= 32 and all(os.environ[name] == "" for name in names[1:4])
         configure(path)
         assert first != os.environ["JWT_SECRET"]
+
+
+@given(invalid=st.sampled_from([
+    {"url": "http://example.invalid", "key": "fixture", "name": "model"},
+    {"url": "https://example.invalid", "key": "wrong format", "name": "model"},
+    {"url": "https://example.invalid", "key": "不合法", "name": "model"},
+    {"url": "https://example.invalid", "key": "fixture", "name": " "},
+    {"url": "https://example.invalid", "key": None, "name": "model"},
+    {}, [], "malformed",
+]))
+@settings(deadline=None)
+def test_invalid_saved_model_keeps_the_workspace_offline_without_exporting_secrets(invalid):
+    with patch.dict(os.environ), TemporaryDirectory() as tmp:
+        path = Path(tmp) / "unused.db"
+        configure(path)
+        from app.core.config import settings as config
+
+        valid = {"url": "http://127.0.0.1:1234/v1", "name": "model", "key": "fixture"}
+        with patch.object(config, "llm_api_key", ""), patch.object(config, "llm_model", ""), \
+                patch.object(config, "llm_base_url", ""):
+            assert configure(path, valid)
+            assert config.llm_enabled and config.llm_api_key == valid["key"]
+            assert not os.environ["LLM_API_KEY"]
+            assert not configure(path, invalid)
+            assert not config.llm_enabled and not config.llm_api_key
+            assert not os.environ["LLM_API_KEY"] and not path.exists()
+
+
+@given(name=st.sampled_from([".env", ".env.test", "MODEL.DAT", "private.pem", "cert.PFX", "private.KEY",
+                             "client.p12", "client.jks", "client.ppk", "client.p8", "store.keystore",
+                             "personal.DB", "copy.db-wal", "copy.db-shm", "portabledata", "copy.snapshot"]))
+def test_package_rejects_credentials_and_workspace_data(name):
+    app = Path("build")
+    with pytest.raises(RuntimeError):
+        validate_package_entry(app, app / "service" / name)
+
+
+def test_only_public_certificate_bundle_and_stamped_database_are_package_candidates(tmp_path):
+    public = tmp_path / "service/runtime/Lib/site-packages/certifi/cacert.pem"
+    public.parent.mkdir(parents=True)
+    public.write_bytes(b"public certificate")
+    assert validate_package_entry(tmp_path, public) == public.relative_to(tmp_path)
+    public.write_bytes(b"public certificate and PRIVATE KEY")
+    with pytest.raises(RuntimeError):
+        validate_package_entry(tmp_path, public)
+    assert validate_package_entry(tmp_path, tmp_path / "service/sample.db") == Path("service/sample.db")

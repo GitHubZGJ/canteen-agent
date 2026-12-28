@@ -51,5 +51,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def unhandled_handler(request: Request, exc: Exception):
-        logging.getLogger(__name__).exception("Unhandled error on %s %s", request.method, request.url.path)
+        # 异常正文可能包含数据库参数、访问地址或请求数据。仅记录路由模板和错误类型。
+        route = getattr(request.scope.get("route"), "path", "<unmatched>")
+        logging.getLogger(__name__).error("Unhandled %s on %s %s", type(exc).__name__, request.method, route)
         return JSONResponse(status_code=500, content=_body(ERR_SERVER, "系统内部错误"))

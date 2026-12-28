@@ -1,6 +1,7 @@
 import { reactive, type InjectionKey } from 'vue'
 import type { UserInfo } from '../api/types'
 import type { Conversation } from '../useConversation'
+import { desktopSession, sessionHeaders } from '../stores/session'
 
 type Profile = 'demo' | 'personal'
 interface Session {
@@ -9,10 +10,11 @@ interface Session {
   profile: Profile
   model: string
   endpoint: string
+  modelUnavailable: boolean
 }
 
 export const desk = reactive({
-  profile: 'demo' as Profile, model: '', endpoint: '', latest: null as string | null,
+  profile: 'demo' as Profile, model: '', endpoint: '', modelUnavailable: false, latest: null as string | null,
 })
 export const conversationKey: InjectionKey<Conversation> = Symbol('conversation')
 export const settingsKey: InjectionKey<() => void> = Symbol('settings')
@@ -34,16 +36,16 @@ export async function connect() {
   const response = await fetch('/api/desktop/session', { method: 'POST', cache: 'no-store' })
   if (!response.ok) throw new Error('本机工作区未启动')
   const { data }: { data: Session } = await response.json()
-  localStorage.setItem('token', data.token)
-  localStorage.setItem('user', JSON.stringify(data.user))
-  Object.assign(desk, { profile: data.profile, model: data.model, endpoint: data.endpoint })
+  desktopSession(data.user, data.token)
+  Object.assign(desk, { profile: data.profile, model: data.model, endpoint: data.endpoint,
+    modelUnavailable: data.modelUnavailable })
   await refreshStatus()
   document.title = '膳见 · 食堂助手'
 }
 
 export async function refreshStatus() {
   const response = await fetch('/api/desktop/status', {
-    headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
+    headers: sessionHeaders(),
   })
   if (!response.ok) throw new Error('无法读取当前工作区')
   desk.latest = (await response.json()).data.latest
@@ -51,7 +53,7 @@ export async function refreshStatus() {
 
 export async function downloadBackup() {
   const response = await fetch('/api/desktop/backup', {
-    method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
+    method: 'POST', headers: sessionHeaders(),
   })
   if (!response.ok || !response.headers.get('content-type')?.startsWith('application/octet-stream')) {
     throw new Error('备份失败，请确认磁盘空间充足后再试')

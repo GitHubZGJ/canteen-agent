@@ -1,9 +1,7 @@
 """经营查询、分析运行、报告和建议工单工具。"""
-from datetime import date
+from pydantic import Field, StrictFloat
 
-from pydantic import BaseModel, Field, FiniteFloat
-
-from app.schemas.common import RecordId
+from app.schemas.common import InputDate, InputModel, RecordId
 from app.schemas.suggestions import SuggestionCreate, SuggestionType
 from app.services import (
     analysis_service,
@@ -16,9 +14,9 @@ from app.services import (
 from app.tools.registry import tool
 
 
-class RangeArgs(BaseModel):
-    start: date | None = Field(default=None, description="开始日期 YYYY-MM-DD，缺省为数据最近 30 天")
-    end: date | None = Field(default=None, description="结束日期 YYYY-MM-DD，缺省为数据最大日期")
+class RangeArgs(InputModel):
+    start: InputDate | None = Field(default=None, description="开始日期 YYYY-MM-DD，缺省为数据最近 30 天")
+    end: InputDate | None = Field(default=None, description="结束日期 YYYY-MM-DD，缺省为数据最大日期")
 
 
 @tool("query_metrics", "查询区间经营指标：营收、订单数、客单价、毛利率、浪费率、满意度，以及早中晚时段分布", RangeArgs)
@@ -41,9 +39,9 @@ def analyze_portfolio(db, user, start=None, end=None):
             "top_revenue": [{"name": d["name"], "revenue": d["revenue"]} for d in top]}
 
 
-class ForecastArgs(BaseModel):
+class ForecastArgs(InputModel):
     dish_id: RecordId | None = Field(default=None, description="菜品 id；缺省返回最近一次运行摘要")
-    horizon: int = Field(default=14, ge=7, le=28, description="回测天数")
+    horizon: int = Field(default=14, strict=True, ge=7, le=28, description="回测天数")
 
 
 @tool("forecast_demand", "备餐量预测：按菜品回测 Holt-Winters 与基线误差并给出备餐建议；不指定菜品时返回最近一次运行摘要",
@@ -61,9 +59,9 @@ def forecast_demand(db, user, dish_id=None, horizon=14):
             "prep_suggestions": run["prep_suggestions"]}
 
 
-class OptimizeArgs(BaseModel):
-    weights: dict[str, FiniteFloat] | None = Field(
-        default=None, description="权重：margin/satisfaction/nutrition/waste，缺省 0.4/0.3/0.15/0.15")
+class OptimizeArgs(InputModel):
+    weights: dict[str, StrictFloat] | None = Field(
+        default=None, max_length=4, description="权重：margin/satisfaction/nutrition/waste，缺省 0.4/0.3/0.15/0.15")
 
 
 @tool("optimize_menu", "发起并保存菜单优化，按毛利、满意度、营养、低浪费加权打分", OptimizeArgs, write=True)
@@ -111,9 +109,9 @@ def create_suggestion(db, user, type, title, content, run_id=None):
             "status_label": data["status_label"], "title": data["title"]}
 
 
-class ReportArgs(BaseModel):
-    days: int = Field(default=7, ge=1, le=30, description="统计天数")
-    end: date | None = Field(default=None, description="截止日期 YYYY-MM-DD，缺省为数据最大日期")
+class ReportArgs(InputModel):
+    days: int = Field(default=7, strict=True, ge=1, le=30, description="统计天数")
+    end: InputDate | None = Field(default=None, description="截止日期 YYYY-MM-DD，缺省为数据最大日期")
 
 
 @tool("generate_report", "生成并保存经营周报：核心指标、排行、预警、工单进展与负面评价摘录", ReportArgs, write=True)

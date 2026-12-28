@@ -3,9 +3,10 @@ import hashlib
 import json
 import secrets
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -160,6 +161,60 @@ def test_scan_covers_config_and_source_without_echoing_values(kind):
         findings = list(scan_secrets.scan(root, scan_secrets.load_secrets(root)))
         assert len(findings) == 2
         assert all(value not in line and f"{path.name}:2" in line for line in findings)
+
+
+@settings(max_examples=24, deadline=None)
+@given(length=st.integers(3, 19), size=st.integers(1, 15), encoding=st.sampled_from(["utf-8", "utf-16-le"]))
+def test_short_secrets_are_detected_across_chunk_boundaries_without_echo(length, size, encoding):
+    value = secrets.token_hex(12)[:length]
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / ".env").write_text("LLM_API_KEY=" + value, encoding="utf8")
+        configured = scan_secrets.load_secrets(root)
+        content = ("prefix:" + value + ":" + value).encode(encoding)
+        matches = list(scan_secrets.check_stream(BytesIO(content), len(content), configured, "item", chunk_size=size))
+        assert len(matches) == 1 and value not in matches[0] and "LLM_API_KEY" in matches[0]
+        with pytest.raises(EOFError):
+            list(scan_secrets.check_stream(BytesIO(content), len(content) + 1, configured, "item"))
+        (root / "source.ts").write_text(value, encoding="utf8")
+        assert len(list(scan_secrets.scan(root, configured))) == 1
+
+
+def test_history_scanner_reads_every_object_and_does_not_print_the_secret(tmp_path):
+    value = secrets.token_urlsafe(16)
+    fake_id = b"a" * 40
+    raw = ("archived " + value).encode()
+    record = fake_id + b" blob " + str(len(raw)).encode() + b"\n" + raw + b"\n"
+    with patch("scripts.scan_secrets.subprocess.check_output", return_value=fake_id + b"\n"), \
+            patch("scripts.scan_secrets.subprocess.Popen") as launch:
+        git = launch.return_value.__enter__.return_value
+        git.stdout = BytesIO(record)
+        git.wait.return_value = 0
+        hits = list(scan_secrets.scan_history(tmp_path, {"LLM_API_KEY": value}))
+        assert len(hits) == 1 and value not in hits[0] and fake_id.decode() in hits[0]
+        git.stdin.write.assert_called_once_with(fake_id + b"\n")
+        git.stdout = BytesIO(record[:-2])
+        with pytest.raises(EOFError):
+            list(scan_secrets.scan_history(tmp_path, {"LLM_API_KEY": value}))
+
+
+def test_unpacked_and_archived_builds_are_checked_without_extracting_or_reading_user_data(tmp_path):
+    value = secrets.token_urlsafe(18)
+    configured = {"JWT_SECRET": value}
+    build = tmp_path / "build"
+    build.mkdir()
+    payload = value.encode("utf-16-le")
+    (build / "main.bin").write_bytes(payload)
+    archive = tmp_path / "app.zip"
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr("inside.bin", payload)
+    for path in (build, archive):
+        hits = list(scan_secrets.scan_build(path, configured))
+        assert len(hits) == 1 and value not in hits[0] and "JWT_SECRET" in hits[0]
+    assert not (tmp_path / "inside.bin").exists()
+    (build / "PortableData").mkdir()
+    with pytest.raises(ValueError):
+        list(scan_secrets.scan_build(build, configured))
 
 
 @settings(max_examples=40)

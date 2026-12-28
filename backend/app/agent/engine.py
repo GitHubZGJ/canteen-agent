@@ -22,7 +22,10 @@ from app.core.business_time import business_now
 from app.core.config import settings
 from app.core.deps import require_manager
 from app.core.exceptions import ERR_FORBIDDEN, ERR_UNAUTHORIZED, BizException
+from app.core.request_limits import MAX_JSON_BYTES, checked_json
+from app.core.security import SessionProof
 from app.models import AgentMessage, AgentSession, ToolCallLog, User
+from app.services.auth_service import active_user
 from app.tools import execute_tool, openai_tools, summarize_result
 
 SYSTEM_PROMPT = """你是校园食堂经营分析助手，服务食堂经理。
@@ -45,18 +48,13 @@ RULE_INTENTS = [
 
 def _parse_arguments(raw: object) -> dict | None:
     """只接受无重复键的有限 JSON 对象，解析失败不能等价于默认参数 {}。"""
-    def unique_keys(pairs):
-        obj = dict(pairs)
-        if len(pairs) != len(obj):
-            raise ValueError("重复字段")
-        return obj
-
-    if not isinstance(raw, str):
+    if not isinstance(raw, str) or len(raw) > MAX_JSON_BYTES:
         return None
     try:
-        args = json.loads(raw, object_pairs_hook=unique_keys)
-        json.dumps(args, ensure_ascii=False, allow_nan=False).encode()
-    except (ValueError, RecursionError):
+        if len(raw.encode()) > MAX_JSON_BYTES:
+            return None
+        args = checked_json(raw)
+    except (ValueError, RecursionError, OverflowError):
         return None
     return args if isinstance(args, dict) else None
 
@@ -66,10 +64,10 @@ class TurnAccessChanged(BizException):
         super().__init__(ERR_UNAUTHORIZED, "登录状态或账号权限已变化，请重新登录后再试", http_status=401)
 
 
-def current_actor(db: Session, identity: tuple[int, int, str]) -> User:
+def current_actor(db: Session, identity: tuple[int, int, str], proof: SessionProof | None = None) -> User:
     """流可能在发起请求很久后才执行工具，必须按本轮开始时的身份重新核验。"""
     user_id, version, role = identity
-    actor = db.get(User, user_id, populate_existing=True)
+    actor = active_user(db, user_id, proof)
     if actor is None or actor.session_version != version or actor.role != role:
         raise TurnAccessChanged()
     return actor
@@ -77,7 +75,8 @@ def current_actor(db: Session, identity: tuple[int, int, str]) -> User:
 
 class AgentEngine:
     def __init__(self, db: Session, session: AgentSession, user: User,
-                 history: list[dict], provider=None):
+                 history: list[dict], provider=None, *, proof: SessionProof | None = None):
+        self.proof = proof
         self.db = db
         self.session = session
         self.user = user
@@ -115,11 +114,11 @@ class AgentEngine:
             # 服务可以自行 commit，但只有外层会话能提交本次工具的业务、审计和回复。
             with Session(self.db.connection(), join_transaction_mode="rollback_only",
                          expire_on_commit=False) as tool_db:
-                actor = current_actor(tool_db, self.identity)
+                actor = current_actor(tool_db, self.identity, self.proof)
                 result = execute_tool(tool_db, actor, name, args, seen_writes=self.writes,
                                       allowed_writes=self.allowed_writes, forecast_dish_id=self.forecast_dish_id)
                 # 计算期间也可能改密或降权。完成写入后仍持有外层事务，拒绝时一起回滚。
-                current_actor(tool_db, self.identity)
+                current_actor(tool_db, self.identity, self.proof)
             status = "ok"
         except BizException as exc:
             self.db.rollback()
@@ -140,6 +139,8 @@ class AgentEngine:
         return result
 
     def _finish(self, answer: str, mode: str, *, synthesized: bool = False) -> Iterator[dict]:
+        if self.proof is not None:
+            current_actor(self.db, self.identity, self.proof)
         if self.assistant is None or self.assistant.content != answer:
             self._save_answer(answer)
             self.db.commit()
@@ -274,6 +275,9 @@ class AgentEngine:
         tools = openai_tools()
         remaining = settings.agent_max_steps
         while remaining > 0:
+            if self.proof is not None:
+                current_actor(self.db, self.identity, self.proof)
+                self.db.commit()  # 模型等待期间不占用连接
             try:
                 reply = self.provider.chat(messages, tools)
                 content = reply.get("content") or ""

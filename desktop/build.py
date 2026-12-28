@@ -170,6 +170,23 @@ def build_ui(app):
     shutil.copyfile(ROOT / "frontend/src/desktop/OFL.txt", web / "Figtree-OFL.txt")
 
 
+def validate_package_entry(app, file):
+    rel = file.relative_to(app)
+    name = file.name.lower()
+    suffix = file.suffix.lower()
+    sensitive = (name.startswith(".env") or name in {"model.dat", "portabledata"}
+                 or suffix in {".key", ".pfx", ".p12", ".jks", ".p8", ".ppk", ".keystore"})
+    is_data = (suffix in {".db", ".sqlite", ".sqlite3", ".log", ".snapshot", ".part"}
+               or suffix.startswith((".db-", ".sqlite-", ".sqlite3-")))
+    if file.is_symlink() or file.is_junction() or sensitive or (is_data and rel.as_posix() != "service/sample.db"):
+        raise RuntimeError(f"禁止打包 {rel}")
+    # certifi 公共根证书随运行时分发，私钥和混合证书文件禁止进入安装包。
+    if suffix == ".pem" and (rel.as_posix() != "service/runtime/Lib/site-packages/certifi/cacert.pem"
+                             or b"PRIVATE KEY" in file.read_bytes()):
+        raise RuntimeError(f"禁止打包 {rel}")
+    return rel
+
+
 def installer(app):
     if not (app / "膳见.exe").is_file() or not (app / "service/www/index.html").is_file():
         raise RuntimeError("缺少窗口或前端构建产物")
@@ -185,12 +202,7 @@ def installer(app):
     # 卸载只移除本次安装清单，不递归删除用户新建的内容。
     entries = []
     for file in sorted(app.rglob("*"), key=lambda f: -len(f.parts)):
-        rel = file.relative_to(app)
-        sensitive = file.name.lower().startswith(".env") or file.name.lower() == "model.dat"
-        is_data = file.suffix.lower() in {".db", ".sqlite", ".sqlite3", ".db-shm", ".db-wal", ".log",
-                                          ".snapshot", ".part", ".pem.key", ".key"}
-        if file.is_symlink() or file.is_junction() or sensitive or (is_data and rel.as_posix() != "service/sample.db"):
-            raise RuntimeError(f"禁止打包 {rel}")
+        rel = validate_package_entry(app, file)
         path = str(rel).replace("$", "$$")
         entries.append(('RMDir' if file.is_dir() else 'Delete') + ' "$INSTDIR\\' + path + '"')
     remove = CACHE / "uninstall-files.nsh"

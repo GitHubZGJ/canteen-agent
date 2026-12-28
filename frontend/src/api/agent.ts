@@ -1,5 +1,6 @@
 import { expireLogin, get, post } from './http'
 import { readAgentStream } from './agentStream'
+import { currentSession, sessionHeaders } from '../stores/session'
 import type { AgentEvent, AgentMessages, AgentSessionInfo } from './types'
 
 export const fetchAgentSessions = () => get<AgentSessionInfo[]>('/api/agent/sessions')
@@ -15,15 +16,15 @@ export async function streamAgentMessage(
   onEvent: (event: AgentEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  const token = localStorage.getItem('token') || ''
+  const session = currentSession()
   const resp = await fetch(`/api/agent/sessions/${sessionId}/messages`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: { 'Content-Type': 'application/json', ...sessionHeaders(session) },
     body: JSON.stringify({ content }),
     signal,
   })
   if (!resp.ok || !resp.body) {
-    if (resp.status === 401) expireLogin(token)
+    if (resp.status === 401) expireLogin(session)
     const body = await resp.json().catch(() => null)
     throw new Error(body?.msg || `请求失败（HTTP ${resp.status}）`)
   }

@@ -1,28 +1,30 @@
-# 膳见 · 食堂助手 Windows 桌面版 1.0.1
+# 膳见 · 食堂助手 Windows 桌面版 1.0.2
 
 在自己的电脑上打开工作区、查看经营数据、和助手讨论问题。界面从对话开始，左侧保留最近会话和七个经营入口。规则模式可离线运行，模型连接按需开启。Web 版、Docker 部署与桌面版各有自己的运行入口。
 
 ![膳见桌面窗口中的新对话、示例食堂和七个经营工具](screenshots/desktop_home.png)
 
-## 从 1.0.0 升级
+## 升级到 1.0.2
 
-1. **先用旧版备份。** 在用过的每个工作区分别打开“设置 → 常规 → 另存为备份”，将数据库保存到程序目录之外。完全退出旧程序，再打开 1.0.1。首次打开工作区时会自动迁移，账户目录不变。
+1. **先用旧版备份。** 在用过的每个工作区分别打开“设置 → 常规 → 另存为备份”，将数据库保存到程序目录之外。完全退出旧程序，再安装 1.0.2 或将 ZIP 完整解压到新目录。首次打开工作区时会自动迁移，账户目录不变。
 2. 对照营业日、订单量、评价和工单历史。1.0.0 工单缺少可靠的数据集标识，升级后按原状态保留，只可查看。需要继续处理时，请核对依据并在当前数据集重新建单。之后只有清空重建才会切换数据集，正常追加订单仍可继续评估。
 3. 迁移不会猜测错误日期、删除已重复的历史评价或覆盖已存回测与报告。发现异常时先保留原始 CSV、备份和旧结果，再按下面步骤更正并重新计算。若需回到旧版，请用升级前的备份恢复旧库，避免用旧程序直接打开升级后的文件。
 
-[新版验收记录](benchmarks/desktop-1.0.1.json)包含一次用旧版程序创建数据库的升级演练。升级和重启均保留 13 单、1,052 元。将误录的 2035 年更正为 2026 年后，重复提交被拒绝，审计只有一次更正。演练只使用临时库。
+[1.0.1 → 1.0.2 升级实测](benchmarks/desktop-1.0.2.json)使用旧版在临时工作区导入 1 单、3 份、28.50 元及 2 条评价，再由新版升级并重启。两次均可切换工作区，个人工作区 13 张表逐行一致，外键检查通过。示例工作区保留 259,949 单。
+
+[1.0.0 → 1.0.1 历史演练](benchmarks/desktop-1.0.1.json)使用另一份旧版数据库。升级和重启均保留 13 单、1,052 元。将误录的 2035 年更正为 2026 年后，重复提交被拒绝，审计只有一次更正。演练只使用临时库。
 
 ## 第一次打开
 
-在 [GitHub Releases](https://github.com/GitHubZGJ/canteen-agent/releases/tag/v1.0.1) 选择 Windows x64 安装程序或免安装 ZIP。两者均包含应用、运行库与示例数据库。GitHub 自动生成的 Source code 压缩包供源码构建使用。
+在 [GitHub Releases](https://github.com/GitHubZGJ/canteen-agent/releases/tag/v1.0.2) 选择 Windows x64 安装程序或免安装 ZIP。两者均包含应用、运行库与示例数据库。GitHub 自动生成的 Source code 压缩包供源码构建使用。
 
 | 使用方式 | 操作 |
 | --- | --- |
-| 安装到当前账户 | 双击 [`CanteenDesk-1.0.1-windows-x64-setup.exe`](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.1/CanteenDesk-1.0.1-windows-x64-setup.exe)。安装后从开始菜单打开“膳见”，完成页可选择创建桌面快捷方式 |
-| 免安装运行 | 完整解压 [`CanteenDesk-1.0.1-windows-x64.zip`](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.1/CanteenDesk-1.0.1-windows-x64.zip)，进入 `CanteenDesk` 文件夹，双击 `膳见.exe`。请保留整个文件夹，旁边的 DLL、`service` 和资源都要一起移动 |
-| 核对下载文件 | 在下载目录打开 PowerShell，执行 `Get-FileHash -Algorithm SHA256 .\CanteenDesk-1.0.1-windows-x64*`，与 [`SHA256SUMS.txt`](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.1/SHA256SUMS.txt) 中的相应文件逐项核对 |
+| 安装到当前账户 | 双击 [`CanteenDesk-1.0.2-windows-x64-setup.exe`](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.2/CanteenDesk-1.0.2-windows-x64-setup.exe)。安装后从开始菜单打开“膳见”，完成页可选择创建桌面快捷方式 |
+| 免安装运行 | 完整解压 [`CanteenDesk-1.0.2-windows-x64.zip`](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.2/CanteenDesk-1.0.2-windows-x64.zip)，进入 `CanteenDesk` 文件夹，双击 `膳见.exe`。请保留整个文件夹，旁边的 DLL、`service` 和资源都要一起移动 |
+| 核对下载文件 | 在下载目录打开 PowerShell，执行 `Get-FileHash -Algorithm SHA256 .\CanteenDesk-1.0.2-windows-x64*`，与 [`SHA256SUMS.txt`](https://github.com/GitHubZGJ/canteen-agent/releases/download/v1.0.2/SHA256SUMS.txt) 中的相应文件逐项核对 |
 
-自己从源码构建时，输出目录中的文件名为 `膳见-安装程序.exe` 和 `SHA256.txt`。发布的安装程序使用英文文件名，文件内容与[本次验收的安装包](benchmarks/desktop-1.0.1.json)完全一致。
+自己从源码构建时，输出目录中的文件名为 `膳见-安装程序.exe` 和 `SHA256.txt`。发布的安装程序使用英文文件名，文件内容与[本次验收的安装包](benchmarks/desktop-1.0.2.json)完全一致。
 
 面向 64 位 Windows，在本机 Windows 11 上完成实测。运行需要 .NET Framework 4.8 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。已随包提供 Python、38 个后端运行依赖、编译后的前端和仅含模拟经营数据的示例库。无需另装 Python、Node 或 Docker。安装程序和主程序未做 Authenticode 签名，Windows 可能显示“未知发布者”。校验值只能帮助核对文件是否一致，无法证明发布者身份。
 
@@ -81,6 +83,8 @@ N01,面食,青菜面,3,2026-10-03 12:00:00
 需要保存记录时请单独发送明确指令，例如“请生成最近 7 天的经营周报”“创建建议工单”“优化菜单”或“发起菜品 1 的回测”。回测编号要与菜品一致。引用、否定、询问流程不会授权写操作。模型调用失败后，助手只继续查询或展示已完成步骤，写操作请先核对历史。
 
 本地规则按问题选择经营工具。它不提供任意通用问答或编程能力。需要自由表达和多步工具调用时，打开“设置 → 模型连接”，填写兼容 OpenAI Chat Completions 的服务地址、模型名和密钥。地址填写到基础路径，例如 `https://example.com/v1`，程序会追加 `/chat/completions`。远程服务要求 HTTPS，本机测试可使用回环 HTTP。
+
+当前源码在设置界面、Windows 宿主和本机服务校验连接参数。密钥只允许不含空格的可见 ASCII 字符。若旧连接无法解密或不符合当前规则，工作区仍可按本地规则打开。进入“设置 → 模型连接”重新填写，或明确选择停用并删除旧凭据。桌面登录令牌仅放在当前窗口内存中。上述校验随 1.0.2 提供。[审查与验证记录](security-review.md)
 
 保存会重启当前工作区，不会主动发起模型测试。请在输入框左下角选择已设置的模型，并确认相应服务可以接收业务内容。模型会话会发送当前问题、最多 10 条历史消息、工具定义和必要的工具结果。重配服务后继续原模型会话，也可能将该会话历史送往新服务。可先新建对话。远端实际效果、成本、数据保留规则和可用性待确认。
 

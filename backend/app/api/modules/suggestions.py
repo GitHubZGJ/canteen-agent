@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user, require_manager
+from app.core.exceptions import ERR_PARAM, BizException
 from app.core.response import ok
 from app.models import User
 from app.schemas.common import MAX_PAGE, PathId
@@ -18,6 +19,8 @@ router = APIRouter(prefix="/api/suggestions", tags=["决策闭环"],
 def list_suggestions(status: str | None = None,
                      page: int = Query(1, ge=1, le=MAX_PAGE), page_size: int = Query(20, ge=1, le=100),
                      db: Session = Depends(get_db)):
+    if status and status not in suggestion_service.STATUS_LABELS:
+        raise BizException(ERR_PARAM, "未知工单状态")
     return ok(suggestion_service.list_suggestions(db, status, page, page_size))
 
 

@@ -14,6 +14,7 @@ const url = ref('')
 const modelName = ref('')
 const secret = ref('')
 const hasModel = computed(() => Boolean(desk.model))
+const hasSavedConnection = computed(() => hasModel.value || desk.modelUnavailable)
 const name = computed(() => desk.profile === 'demo' ? '示例食堂' : '我的食堂')
 const keys = [
   ['新对话', 'Ctrl + N'], ['搜索功能和最近对话', 'Ctrl + K'], ['展开或收起侧栏', 'Ctrl + B'],
@@ -53,7 +54,7 @@ function validEndpoint(value: string) {
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)
     return (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && local)) &&
       !parsed.username && !parsed.password && !parsed.search && !parsed.hash &&
-      !/[\s\\?#]/.test(value)
+      parsed.port !== '0' && !value.includes('%00') && !/[\s\\?#]/.test(value)
   } catch { return false }
 }
 
@@ -62,6 +63,7 @@ async function change(clear = false) {
   if (!clear) {
     if (!validEndpoint(url.value.trim())) return ElMessage.warning('请填写 HTTPS 服务地址，HTTP 仅限本机')
     if (!modelName.value.trim() || !secret.value.trim()) return ElMessage.warning('请填写模型名称和密钥')
+    if (/[^!-~]/.test(secret.value.trim())) return ElMessage.warning('密钥只能包含可见的 ASCII 字符，不能包含空格')
   }
   try {
     await ElMessageBox.confirm(clear
@@ -102,11 +104,12 @@ async function change(clear = false) {
           <div><h3>对话方式</h3><p>{{ hasModel ? '已配置模型。新建对话时可在输入框选择。' : '本地规则可离线查询指标、调用工具和生成周报。' }}</p></div>
           <el-button text @click="active = 'model'">{{ hasModel ? '管理连接' : '设置模型' }}</el-button>
         </div>
-        <p class="version">膳见 · 食堂助手 &nbsp; 1.0.1 &nbsp; / &nbsp; Windows x64</p>
+        <p class="version">膳见 · 食堂助手 &nbsp; 1.0.2 &nbsp; / &nbsp; Windows x64</p>
       </el-tab-pane>
       <el-tab-pane label="模型连接" name="model">
         <form @submit.prevent="change()">
-          <p>仅对「{{ name }}」生效。支持兼容 OpenAI Chat Completions 的服务。</p>
+          <p v-if="desk.modelUnavailable" role="alert">已保存的连接不可用，当前仅使用本地规则。请重新填写连接或删除旧凭据。</p>
+          <p v-else>仅对「{{ name }}」生效。支持兼容 OpenAI Chat Completions 的服务。</p>
           <label>服务地址<el-input v-model="url" autocomplete="off" maxlength="1024"
             aria-label="服务地址" placeholder="https://example.com/v1" /></label>
           <label>模型名称<el-input v-model="modelName" autocomplete="off" maxlength="160"
@@ -115,7 +118,7 @@ async function change(clear = false) {
             maxlength="4096" aria-label="API 密钥" :placeholder="hasModel ? '已保存，修改连接时请重新填写' : '填写访问密钥'" /></label>
           <p>连接信息通过当前 Windows 账户加密保存。选择本地规则时，问题留在本机。</p>
           <div class="actions">
-            <el-button v-if="hasModel" type="danger" text :disabled="busy || saving" @click="change(true)">停用并删除凭据</el-button>
+            <el-button v-if="hasSavedConnection" type="danger" text :disabled="busy || saving" @click="change(true)">停用并删除凭据</el-button>
             <el-button type="primary" native-type="submit" :disabled="busy || exporting" :loading="saving">
               {{ busy ? '等待对话结束' : '保存连接' }}
             </el-button>

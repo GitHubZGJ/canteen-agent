@@ -123,6 +123,7 @@ def send_message(session_id: PathId, body: MessageIn, request: Request,
     db.add(AgentMessage(session_id=session.id, role="user", content=body.content))
     log_operation(db, user.id, "agent.message.send", f"session:{session.id}")
     identity = (user.id, user.session_version, user.role)
+    proof = request.state.session_proof
     db.commit()
     # 测试可替换 app.state.session_factory，生产默认真实库
     session_factory = getattr(request.app.state, "session_factory", SessionLocal)
@@ -130,17 +131,17 @@ def send_message(session_id: PathId, body: MessageIn, request: Request,
     def generator() -> Iterator[str]:
         with session_factory() as stream_db:
             try:
-                stream_user = current_actor(stream_db, identity)
+                stream_user = current_actor(stream_db, identity, proof)
                 stream_session = _own_session(stream_db, session_id, stream_user)
                 # 等待模型期间无需占用连接，生产会话配置 expire_on_commit=False。
                 stream_db.commit()
-                engine = AgentEngine(stream_db, stream_session, stream_user, history)
+                engine = AgentEngine(stream_db, stream_session, stream_user, history, proof=proof)
                 for event in engine.stream(body.content):
                     yield _sse(event)
             except TurnAccessChanged as exc:
                 yield _sse({"type": "error", "message": exc.msg})
-            except Exception:  # 流开始后无法再更改 HTTP 状态码
-                logging.getLogger(__name__).exception("对话处理失败 session_id=%s", session_id)
+            except Exception as exc:  # noqa: BLE001 - 流已开始，统一给出脱敏错误事件。
+                logging.getLogger(__name__).error("对话处理失败 session_id=%s error=%s", session_id, type(exc).__name__)
                 yield _sse({"type": "error", "message": "对话处理失败，请稍后重试。"})
 
     return StreamingResponse(generator(), media_type="text/event-stream",

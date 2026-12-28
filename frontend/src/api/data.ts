@@ -1,4 +1,5 @@
 import { expireLogin, post } from './http'
+import { currentSession, sessionHeaders } from '../stores/session'
 import type { GenerateResult, ImportResult } from './types'
 
 interface GenerationRequest {
@@ -42,11 +43,11 @@ export const correctOrderTime = (order: OrderTime, dining_time: string) =>
   })
 
 export async function downloadTemplate(kind: string): Promise<void> {
-  const token = localStorage.getItem('token') || ''
+  const session = currentSession()
   const resp = await fetch(`/api/data/templates/${kind}`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: sessionHeaders(session),
   })
-  if (resp.status === 401) expireLogin(token)
+  if (resp.status === 401) expireLogin(session)
   if (!resp.ok) throw new Error(`模板下载失败（HTTP ${resp.status}）`)
   const blob = await resp.blob()
   const url = URL.createObjectURL(blob)

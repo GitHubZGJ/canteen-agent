@@ -1,15 +1,5 @@
-"""统一响应 Result<T>：{code, msg, data}，0 表示成功。"""
-from typing import Any, Generic, TypeVar
-
-from pydantic import BaseModel
-
-T = TypeVar("T")
-
-
-class Result(BaseModel, Generic[T]):
-    code: int = 0
-    msg: str = "ok"
-    data: T | None = None
+"""统一响应 {code, msg, data}，0 表示成功。"""
+from typing import Any
 
 
 def ok(data: Any = None, msg: str = "ok") -> dict:

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ElDrawer, ElDropdown, ElDropdownItem, ElDropdownMenu, ElIcon, ElMain } from 'element-plus'
+import { ElDrawer, ElDropdown, ElDropdownItem, ElDropdownMenu, ElIcon, ElMain, ElMessage } from 'element-plus'
 import { ArrowDown, Expand } from '@element-plus/icons-vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -13,9 +13,18 @@ const drawer = ref(false)
 const roles: Record<string, string> = { admin: '管理员', manager: '经理', viewer: '只读用户' }
 const title = computed(() => (route.meta.title as string) || '校园食堂智能体')
 
-function onLogout() {
-  auth.logout()
-  router.push('/login')
+const signingOut = ref(false)
+async function onLogout() {
+  if (signingOut.value) return
+  signingOut.value = true
+  try {
+    await auth.logout()
+    await router.replace('/login')
+  } catch {
+    ElMessage.warning('未能确认退出，请检查网络后重试。')
+  } finally {
+    signingOut.value = false
+  }
 }
 </script>
 
@@ -33,7 +42,7 @@ function onLogout() {
         </button>
         <h1>{{ title }}</h1>
         <el-dropdown @command="onLogout">
-          <button type="button" class="user-menu" aria-label="账户菜单">
+          <button type="button" class="user-menu" aria-label="账户菜单" :disabled="signingOut">
             <span>{{ auth.user?.username }}</span>
             <span class="role">{{ roles[auth.user?.role || ''] || auth.user?.role }}</span>
             <el-icon><ArrowDown /></el-icon>

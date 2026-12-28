@@ -26,6 +26,18 @@ def verify(client, assets):
     spa = client.get("/agent")
     assert spa.status_code == 200 and 'id="app"' in spa.text
     verify_static_assets(client, spa.text, assets)
+    web = {"X-Canteen-Client": "web", "Origin": str(client.base_url).rstrip("/")}
+    login = client.post("/api/auth/login", headers=web, json={"username": "admin", "password": "Admin@123"})
+    identity = check_response(login)
+    assert "token" not in identity and "httponly" in login.headers["set-cookie"].lower()
+    assert check_response(client.get("/api/auth/me", headers=web))["context"] == identity["context"]
+    session = {**web, "X-Canteen-Context": identity["context"]}
+    assert client.get("/api/agent/sessions", headers=session).status_code == 200
+    original = httpx.Cookies(client.cookies)
+    assert original.get("canteen_session")
+    assert client.post("/api/auth/logout", headers=session).status_code == 200
+    assert client.get("/api/auth/me", headers=web).status_code == 401
+    print("[PASS] 反向代理保留同源端口，浏览器 Cookie 登录、身份恢复与退出生效", flush=True)
     user = check_response(client.post("/api/auth/login", json={"username": "admin", "password": "Admin@123"}))
     client.headers.update({"Authorization": "Bearer " + user["token"]})
     role = check_response(client.get("/api/auth/me"))
@@ -86,7 +98,7 @@ def verify(client, assets):
     assert "数据为模拟数据" in latest["content_md"] and "暂无工单" in latest["content_md"]
     print("[PASS] 重建后旧工单只读、不能采纳，当前周报不计入旧工单", flush=True)
     print("[PASS] 带回测历史重建后看板与新来源更新，原回测详情和归档周报保持不变", flush=True)
-    return report
+    return report, original
 
 
 def main():
@@ -139,7 +151,7 @@ def main():
                 names = compose("exec", "-T", "frontend", "find", "/usr/share/nginx/html/assets",
                                 "-type", "f", capture=True).splitlines()
                 assets = {p.removeprefix("/usr/share/nginx/html") for p in names if p.endswith((".js", ".css"))}
-                archived = verify(client, assets)
+                archived, revoked = verify(client, assets)
                 compose("restart", "backend")
                 for _ in range(60):
                     try:
@@ -151,6 +163,11 @@ def main():
                 report = check_response(client.get(f"/api/reports/{archived['id']}"))
                 assert report == archived
                 print("[PASS] 后端重启后原令牌与周报仍可用", flush=True)
+                with httpx.Client(base_url=base, cookies=revoked, trust_env=False) as logged_out:
+                    request = logged_out.build_request("GET", "/api/auth/me", headers={"X-Canteen-Client": "web"})
+                    assert "canteen_session=" in request.headers["cookie"]
+                    assert logged_out.send(request).status_code == 401
+                print("[PASS] 后端重启后已退出的浏览器会话仍失效，未影响另一登录", flush=True)
         finally:
             # 仅清理随机项目构建的默认镜像，--prebuilt 的共用镜像必须保留。
             images = [] if args.prebuilt else ["--rmi", "local"]

@@ -205,6 +205,8 @@ def _import_dishes(db: Session, rows: list[tuple[int, dict]], canteen_name: str 
         if not name:
             raise BizException(ERR_PARAM, "菜品名称为空")
         category = (row.get("category") or "").strip() or "其他"
+        if not name.isprintable() or not category.isprintable():
+            raise BizException(ERR_PARAM, "菜名和品类不能含控制字符")
         if len(name) > 64 or len(category) > 32:
             raise BizException(ERR_PARAM, "菜名最多 64 个字符，品类最多 32 个字符")
         price = _money(row.get("price"), "price")
@@ -290,6 +292,8 @@ def _import_orders(db: Session, rows: list[tuple[int, dict]]) -> dict:
         order_no = (row.get("order_no") or "").strip()
         if not order_no:
             raise BizException(ERR_PARAM, "订单号为空")
+        if not order_no.isprintable():
+            raise BizException(ERR_PARAM, "订单号不能包含控制字符")
         if len(order_no) > 32:
             raise BizException(ERR_PARAM, "订单号最多 32 个字符")
         if order_no in seen:

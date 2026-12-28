@@ -18,6 +18,10 @@ const rules = {
 
 async function onSubmit() {
   if (loading.value) return
+  if (!window.isSecureContext) {
+    ElMessage.error('请使用 HTTPS 或本机回环地址登录')
+    return
+  }
   loading.value = true
   try {
     await formRef.value?.validate()

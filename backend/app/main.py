@@ -10,6 +10,7 @@ from app.core.config import PROJECT_ROOT, settings
 from app.core.database import SessionLocal
 from app.core.exceptions import register_exception_handlers
 from app.core.migrations import upgrade_database
+from app.core.request_limits import RequestLimits
 from app.services.seed import seed_default_users
 
 
@@ -31,6 +32,7 @@ async def lifespan(_: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(title="校园食堂智能体", version="0.1.0", lifespan=lifespan)
+    app.add_middleware(RequestLimits)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],

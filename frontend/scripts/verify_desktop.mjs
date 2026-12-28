@@ -134,9 +134,12 @@ try {
     await key('Escape')
     await settings.waitFor({ state: 'hidden' })
     passed('设置、6 条快捷键、明文远程地址拦截、对话框键盘关闭')
+    assert.ok(await page.evaluate(() => !localStorage.getItem('token') && !sessionStorage.getItem('token')
+      && !localStorage.getItem('user')), '本机令牌不应写入浏览器存储')
     const backup = await page.evaluate(async () => {
+      const { data } = await (await fetch('/api/desktop/session', { method: 'POST' })).json()
       const response = await fetch('/api/desktop/backup', {
-        method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
+        method: 'POST', headers: { Authorization: 'Bearer ' + data.token },
       })
       const bytes = await response.arrayBuffer()
       return [response.status, bytes.byteLength, new TextDecoder().decode(bytes.slice(0, 15))]
@@ -146,8 +149,9 @@ try {
     assert.ok(backup[1] > 1000000)
     passed('在线备份返回完整 SQLite 文件，' + backup[1] + ' 字节')
     const prediction = await page.evaluate(async () => {
+      const { data } = await (await fetch('/api/desktop/session', { method: 'POST' })).json()
       const res = await fetch('/api/forecast/runs', {
-        method: 'POST', headers: { Authorization: 'Bearer ' + localStorage.getItem('token'),
+        method: 'POST', headers: { Authorization: 'Bearer ' + data.token,
           'Content-Type': 'application/json' }, body: JSON.stringify({ dish_id: 1, horizon: 14 }),
       })
       return (await res.json()).data
@@ -183,6 +187,11 @@ try {
       assert.ok(modelPort > 0 && modelPort < 65536 && process.env.DESK_TEST_TOKEN)
       await dialog.getByLabel('服务地址', { exact: true }).fill('http://127.0.0.1:' + modelPort + '/v1')
       await dialog.getByLabel('模型名称', { exact: true }).fill('local-test')
+      await password.fill('含 空格')
+      await button('保存连接').click()
+      await page.getByText('密钥只能包含可见的 ASCII 字符，不能包含空格').waitFor()
+      assert.equal(await button('保存并重启').count(), 0)
+      passed('不合规的模型密钥不会进入保存或重启流程')
       await password.fill(process.env.DESK_TEST_TOKEN)
       await button('保存连接').click()
       await button('保存并重启').click()

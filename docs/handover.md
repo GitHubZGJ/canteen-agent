@@ -1,5 +1,7 @@
 # 校园食堂经营分析与决策助手 · 项目交接报告
 
+> 本文记录 v1.0.1 发布快照。历史统计、文件行号和性能数据请对照[该版本的原始报告](https://github.com/GitHubZGJ/canteen-agent/blob/869a44b375dcd486ef1cd355191461f3647b0c1c/docs/handover.md)。v1.0.2 的变更见[安全审查](security-review.md)、[代码清理记录](unused-code.md)和[桌面发布与升级验收](benchmarks/desktop-1.0.2.json)。
+
 复核日期为 2026-12-20 至 2026-12-22（UTC）。桌面交付与新增回归见[1.0.1 验收](benchmarks/desktop-1.0.1.json)，早期 Web 优化与依赖检查见[原始验收](benchmarks/verification.json)。范围是 `canteen-agent` 的 [v1.0.1](https://github.com/GitHubZGJ/canteen-agent/releases/tag/v1.0.1) 源码与发布记录。代码证据按本次扫描的物理行号定位。原始本地提交 `a4f0e51` 与 GitHub 上的 [`4b813f1`](https://github.com/GitHubZGJ/canteen-agent/commit/4b813f13aa777534eca78cbfb0b9734b3a949ef1) 具有相同的 Git 文件树，复测使用公开提交。改造前实际工作树还包含一份[可重放差异](benchmarks/before-refactor.patch)。[docs/benchmarks/verification.json:6](benchmarks/verification.json#L6) · [docs/benchmarks/desktop-1.0.1.json:491](benchmarks/desktop-1.0.1.json#L491)
 
 ## 项目概览

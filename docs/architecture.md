@@ -21,9 +21,9 @@ Vue 路由、Pinia 登录态与日期范围
 ```
 
 - [应用入口](../backend/app/main.py) 在生命周期内检查签名密钥，升级数据库，按配置决定是否给空用户表播种。路由通过 [include_routers](../backend/app/api/__init__.py) 发现。启动失败应先看配置与迁移错误。
-- [前端入口](../frontend/src/main.ts) 注册 Vue、Pinia 和路由。登录之外有八个业务页面，导航定义见 [router/index.ts](../frontend/src/router/index.ts)。路由守卫仅判断本地登录态，后端重新校验令牌并查询当前用户角色。
-- [HTTP 层](../frontend/src/api/http.ts) 解包 `{code, msg, data}`，401 只清除对应旧令牌。SSE 走 [fetch 读取器](../frontend/src/api/agentStream.ts)，支持分片、多字节文本和无尾部空行的最后一帧。切换账号时其他标签页重新加载。
-- [数据模型](../backend/app/models) 共 21 张业务表，含经营库来源和数据集代次。Alembic 版本表、SQLite 分析版本表、变更日表、两张汇总表和两个视图另行管理。已验证的部署组合为 SQLite 与单个 Uvicorn 工作进程。
+- [前端入口](../frontend/src/main.ts) 注册 Vue、Pinia 和路由。登录之外有八个业务页面，导航定义见 [router/index.ts](../frontend/src/router/index.ts)。Web 首次加载调用 `/api/auth/me` 恢复身份。路由守卫仅负责页面导航，每个受保护请求由后端重新校验登录与角色。
+- [HTTP 层](../frontend/src/api/http.ts) 解包 `{code, msg, data}`，401 只清除发起请求时仍有效的那份页面状态，避免旧响应清掉新登录。SSE 走 [fetch 读取器](../frontend/src/api/agentStream.ts)，支持分片、多字节文本和无尾部空行的最后一帧。切换账号时其他标签页重新加载。
+- [数据模型](../backend/app/models) 共 22 张 ORM 表，含经营库来源、数据集代次和注销记录。Alembic 版本表、SQLite 分析版本表、变更日表、两张汇总表和两个视图另行管理。已验证的部署组合为 SQLite 与单个 Uvicorn 工作进程。
 
 ## 接口和权限
 
@@ -31,7 +31,7 @@ Vue 路由、Pinia 登录态与日期范围
 
 | 范围 | 读取 | 写入与约束 |
 | --- | --- | --- |
-| 健康与登录 | `GET /health` 公开，`GET /auth/me` 需认证 | `POST /auth/login` 返回令牌和用户摘要 |
+| 健康与登录 | `GET /health` 公开，`GET /auth/me` 需认证 | `POST /auth/login` 根据客户端签发 Cookie 或 Bearer 凭据，`POST /auth/logout` 撤销当前会话 |
 | 看板、菜品 | `/dashboard/summary` 及 overview、trend、ranking、heatmap，`/dishes`、options、单品 analysis | 登录用户可读 |
 | 分析 | `/analysis/summary` 及 portfolio、waste、reviews、nutrition | 四个标签页的整包来自同一快照 |
 | 数据 | `/data/templates/{kind}` | 经理或管理员可生成、导入、按订单号查询并更正就餐时间 |
@@ -44,7 +44,11 @@ Vue 路由、Pinia 登录态与日期范围
 
 ### 登录与会话
 
-[认证服务](../backend/app/services/auth_service.py) 以 bcrypt 验密，对未知账号也执行校验。每个账号在 60 秒内最多保留 8 次失败或仍在进行的尝试，成功释放名额。进程最多记住 2,048 个账号，重启或淘汰会丢失记录。当前约束用于单进程演示，不能替代网关的全局流量控制。[OWASP 登录限流说明](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html#login-throttling)
+[认证服务](../backend/app/services/auth_service.py) 以 bcrypt 验密，对未知账号也执行校验。每个账号在 60 秒内最多保留 8 次失败或仍在进行的尝试，成功释放名额。单进程最多保存 2,048 个配额队列，未知用户名分到 128 个共享组。容量满时只回收已过期或空的队列，正在验密的请求始终占用名额。进程重启会清空限流记录。当前约束用于单进程演示，不能替代网关的全局流量控制。[OWASP 登录限流说明](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html#login-throttling)
+
+[Web 会话](../backend/app/core/web_session.py)通过 `HttpOnly`、`SameSite=Strict`、路径 `/api/` 的 Cookie 传递凭据，HTTPS 和非回环地址使用 `Secure`。浏览器发送 `X-Canteen-Client: web`，写请求还要通过来源校验。页面用登录响应或身份恢复响应中的会话标识绑定后续请求，跨标签登录后旧页面无法借用新身份写入。脚本通过 Bearer 认证，桌面令牌仅在当前窗口内存中保存。[客户端状态](../frontend/src/stores/session.ts) · [身份校验](../backend/app/core/deps.py)
+
+[登录与退出](../backend/app/api/modules/auth.py)为新登录签发随机 `jti`。退出后，数据库 [revoked_session](../backend/app/models/user.py) 只保存会话指纹和到期时间，重启后仍生效。下一次退出会清理过期记录。历史上内容完全相同的无 `jti` 令牌共享同一指纹。
 
 JWT 的 `sub` 是用户编号，`exp` 是到期时间，`sv` 是会话版本。旧库升级时已有用户以 0 开始，旧令牌缺少 `sv` 时按 0 校验。新建 ORM 账号使用随机起始版本。改密与递增版本在同一事务完成，SQLite 触发器覆盖其他连接对密码摘要的更新。登录后的每次请求都核对当前版本。改密不影响其他账号。[改密脚本](../backend/scripts/set_password.py) · [会话检查](../backend/app/core/deps.py) · [认证回归](../backend/tests/test_auth.py)
 
@@ -91,6 +95,6 @@ JWT 的 `sub` 是用户编号，`exp` 是到期时间，`sv` 是会话版本。�
 | `optimize_menu`、`generate_report` | 分别保存优化运行和周报，需写权限 |
 | `create_suggestion` | 仅创建待审批草稿，需写权限 |
 
-[工具注册表](../backend/app/tools/registry.py) 禁止未知字段并校验权限。工具执行前和返回后均复核本轮账号、角色与会话版本，等待期间降权或改密会停止该轮并记录失败。每次工具的业务写入、审计和可恢复答复一并提交，再发送成功结果事件。后续模型异常时已有成功写入不会重放。提交边界是单个工具，多工具中途失败时前面的成功记录会保留。相同会话的并发保护只在同一进程生效。
+[工具注册表](../backend/app/tools/registry.py) 禁止未知字段并校验权限。模型调用前、工具执行前后以及完成答复前均复核本轮账号、角色、会话版本、到期与注销状态。等待期间退出、降权或改密会在下一检查点停止该轮，已完成的提交仍会保留。每次工具的业务写入、审计和可恢复答复一并提交，再发送成功结果事件。后续模型异常时已有成功写入不会重放。提交边界是单个工具，多工具中途失败时前面的成功记录会保留。相同会话的并发保护只在同一进程生效。
 
 [工单状态机](../backend/app/services/suggestion_service.py) 通过带原状态条件的更新竞争一次迁移。路径为 `draft → approved → in_progress → evaluating → closed`，也可 `draft → rejected`。评估把最后两步放在同一事务内。执行日期晚于订单数据时，窗口以最新数据日为锚并在事件注明。前后差异是描述性比较，无法单独证明建议带来的因果收益。

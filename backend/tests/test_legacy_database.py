@@ -18,6 +18,7 @@ from app.core.migrations import (
     DISH_POINTS,
     INITIAL,
     SALES,
+    SESSION_REVOCATION,
     SESSION_VERSION,
     UPDATE_GUARDS,
     upgrade_database,
@@ -34,9 +35,10 @@ def database():
     return engine
 
 
-@settings(max_examples=22, deadline=None)
+@settings(max_examples=24, deadline=None)
 @given(revision=st.sampled_from([INITIAL, DISH_POINTS, "94f16c073a21", "b9c4a7615d02",
-                                ACTUALS, SALES, UPDATE_GUARDS, SESSION_VERSION, DATASET_ORIGIN, DATASET_INTEGRITY, "orm"]),
+                                ACTUALS, SALES, UPDATE_GUARDS, SESSION_VERSION, DATASET_ORIGIN, DATASET_INTEGRITY,
+                                SESSION_REVOCATION, "orm"]),
        empty_version_table=st.booleans())
 def test_known_layouts_upgrade_without_losing_data(revision, empty_version_table):
     engine = database()
@@ -60,7 +62,7 @@ def test_known_layouts_upgrade_without_losing_data(revision, empty_version_table
         with engine.connect() as conn:
             assert conn.exec_driver_sql("SELECT username FROM user").all() == [("保留的用户",)]
             assert conn.exec_driver_sql("SELECT length(token) FROM analytics_revision").all() == [(16,)]
-            assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == DATASET_INTEGRITY
+            assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == SESSION_REVOCATION
             assert conn.exec_driver_sql("SELECT count(*) FROM dataset_origin").scalar_one() == 0
             assert conn.exec_driver_sql("SELECT session_version FROM user").scalar_one() == 0
             assert conn.exec_driver_sql("PRAGMA foreign_key_check").all() == []
@@ -143,6 +145,6 @@ def test_interrupted_upgrade_cannot_leave_a_marker_or_partial_ddl(empty_marker, 
         upgrade_database(engine)
         with engine.connect() as conn:
             assert conn.exec_driver_sql("SELECT username FROM user").scalar_one() == "保留"
-            assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == DATASET_INTEGRITY
+            assert conn.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() == SESSION_REVOCATION
     finally:
         engine.dispose()

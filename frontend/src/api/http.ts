@@ -1,6 +1,6 @@
 import axios, { type AxiosRequestConfig } from 'axios'
 import { ElMessage } from 'element-plus'
-import { clearSession } from '../stores/session'
+import { clearSession, currentSession, sessionHeaders, type SessionState } from '../stores/session'
 
 export interface ApiResult<T> {
   code: number
@@ -10,15 +10,22 @@ export interface ApiResult<T> {
 
 const http = axios.create({ baseURL: '', timeout: 120000 })
 
-export function expireLogin(token: string) {
-  if (localStorage.getItem('token') !== token) return
-  clearSession(localStorage)
-  window.location.replace('/login')
+const requests = new WeakMap<object, SessionState>()
+
+export function expireLogin(session?: SessionState) {
+  if (!session?.user || currentSession() !== session) return
+  clearSession()
+  if (session.token) window.location.reload()
+  else window.location.replace('/login')
 }
 
 http.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  if (new URL(config.url || '', location.href).origin !== location.origin) {
+    throw new Error('仅允许同源 API 请求')
+  }
+  const session = currentSession()
+  requests.set(config, session)
+  config.headers.set(sessionHeaders(session))
   return config
 })
 
@@ -35,7 +42,7 @@ http.interceptors.response.use(
     const body = error.response?.data as ApiResult<unknown> | undefined
     const msg = body?.msg || error.message || '网络错误'
     if (error.response?.status === 401) {
-      expireLogin(String(error.config?.headers?.Authorization ?? '').replace(/^Bearer /, ''))
+      expireLogin(requests.get(error.config))
     }
     ElMessage.error(msg)
     return Promise.reject(error)

@@ -22,6 +22,8 @@ from scripts.verification import login_headers
 def isolated_settings(monkeypatch):
     monkeypatch.setattr(auth_service, "attempts", auth_service.LoginAttempts())
     monkeypatch.setattr(settings, "jwt_secret", secrets.token_urlsafe(48))
+    # 夹具明确使用演示账号，正式模式的拒绝逻辑在独立用例中覆盖。
+    monkeypatch.setattr(settings, "seed_demo_users", True)
     for key in ("llm_api_key", "llm_base_url", "llm_model"):
         monkeypatch.setattr(settings, key, "")
 

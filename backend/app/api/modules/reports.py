@@ -1,23 +1,21 @@
 """报告接口：生成周报、列表与详情。"""
-from datetime import date
-
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user, require_manager
 from app.core.response import ok
-from app.schemas.common import PathId
+from app.schemas.common import InputDate, InputModel, PathId
 from app.services import report_service
 
 router = APIRouter(prefix="/api/reports", tags=["报告"],
                    dependencies=[Depends(get_current_user)])
 
 
-class WeeklyIn(BaseModel):
-    end: date | None = None
-    days: int = Field(7, ge=1, le=30)
+class WeeklyIn(InputModel):
+    end: InputDate | None = None
+    days: int = Field(7, strict=True, ge=1, le=30)
 
 
 @router.post("/weekly")

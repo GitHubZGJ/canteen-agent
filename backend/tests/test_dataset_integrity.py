@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from alembic import command
 from app.core.config import BACKEND_DIR
 from app.core.exceptions import BizException
-from app.core.migrations import DATASET_INTEGRITY, DATASET_ORIGIN, upgrade_database
+from app.core.migrations import DATASET_ORIGIN, SESSION_REVOCATION, upgrade_database
 from app.models import (
     Dish,
     ForecastResult,
@@ -197,7 +197,7 @@ def test_upgrade_retains_legacy_tickets_and_reviews_without_assuming_ownership()
         upgrade_database(engine)
         upgrade_database(engine)
         with Session(engine) as db:
-            assert db.scalar(text("SELECT version_num FROM alembic_version")) == DATASET_INTEGRITY
+            assert db.scalar(text("SELECT version_num FROM alembic_version")) == SESSION_REVOCATION
             old = tickets.detail(db, 1)
             assert old["title"] == "旧工单" and old["archived"]
             with pytest.raises(BizException, match="来源未确认"):

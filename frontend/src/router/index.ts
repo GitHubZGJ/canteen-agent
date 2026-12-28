@@ -58,8 +58,9 @@ const router = createRouter({
 })
 
 router.beforeEach((to, from) => {
-  if (to.path === '/login') return desktop ? '/agent' : undefined
-  if (!useAuthStore().token) return '/login'
+  const auth = useAuthStore()
+  if (to.path === '/login') return desktop ? '/agent' : auth.user ? '/dashboard' : undefined
+  if (!auth.user) return '/login'
   if (to.path === '/dashboard' && from.path !== to.path) {
     // 与页面代码并行下载，仅供本次导航消费。HTTP 层已提示错误，页面保留重试入口。
     to.meta.initialDashboard = fetchDashboard().catch(() => null)
